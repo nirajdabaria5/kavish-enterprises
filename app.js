@@ -14,19 +14,9 @@ const status=(el,msg,type="")=>{if(el){el.textContent=msg;el.className="status "
 const clean=(s)=>String(s||"").trim();
 function nav(){const t=$(".menu-toggle"),l=$(".navlinks");t?.addEventListener("click",()=>l.classList.toggle("open"));}
 nav();
-// Strict form validation: text-only fields, Indian 10-digit mobiles, and numeric quantity/rate fields.
-document.addEventListener("input",e=>{
- const el=e.target;
- if(el.matches("[data-word-only]")) el.value=el.value.replace(/[^A-Za-z ]/g,"").replace(/\s{2,}/g," ");
- if(el.matches("[data-mobile-10]")) el.value=el.value.replace(/\D/g,"").slice(0,10);
- if(el.matches('input[type="number"]')) { /* native number control blocks non-numeric input */ }
-});
-document.addEventListener("submit",e=>{
- const form=e.target;if(!(form instanceof HTMLFormElement))return;
- for(const el of form.querySelectorAll("[data-word-only]")){el.value=el.value.trim().replace(/\s{2,}/g," ");el.setCustomValidity(el.value&&!/^[A-Za-z ]+$/.test(el.value)?"Use letters and spaces only.":"");if(!el.checkValidity()){e.preventDefault();el.reportValidity();el.focus();return;}}
- for(const el of form.querySelectorAll("[data-mobile-10]")){el.value=el.value.replace(/\D/g,"").slice(0,10);const valid=/^[6-9][0-9]{9}$/.test(el.value);el.setCustomValidity(valid?"":"Enter exactly 10 digits, starting with 6, 7, 8 or 9.");if(!valid){e.preventDefault();el.reportValidity();el.focus();return;}}
- for(const el of form.querySelectorAll('input[type="number"]')){if(el.value!==""&&(!Number.isFinite(Number(el.value))||Number(el.value)<Number(el.min||0))){e.preventDefault();el.reportValidity();el.focus();return;}}
-},true);
+// Strict front-end validation: word fields accept letters/spaces; quantities and rates are numeric controls.
+document.addEventListener("input",e=>{const el=e.target;if(el.matches("[data-word-only]")){el.value=el.value.replace(/[^A-Za-z ]/g,"").replace(/\s{2,}/g," ");}});
+document.addEventListener("submit",e=>{const form=e.target;if(!(form instanceof HTMLFormElement))return;for(const el of form.querySelectorAll("[data-word-only]")){el.value=el.value.trim();if(el.value&&!/^[A-Za-z ]+$/.test(el.value)){e.preventDefault();el.setCustomValidity("Use letters and spaces only.");el.reportValidity();el.focus();return;}el.setCustomValidity("");}for(const el of form.querySelectorAll('input[type="number"]')){if(el.value!==""&&(!Number.isFinite(Number(el.value))||Number(el.value)<Number(el.min||0))){e.preventDefault();el.reportValidity();el.focus();return;}}},true);
 function configWarning(){return !configured ? "Firebase setup pending. Add your separate Firebase web-app config in firebase-config.js before accepting live submissions." : ""}
 async function uploadFile(file,path){if(!file)return "";if(file.size>8*1024*1024)throw new Error("Each document must be 8 MB or smaller.");const allowed=["image/jpeg","image/png","application/pdf"];if(!allowed.includes(file.type))throw new Error("Upload JPG, PNG or PDF files only.");const r=ref(storage,path);await uploadBytes(r,file,{contentType:file.type});return r.fullPath;}
 async function saveForm(form,collectionName,extra={}){if(!configured)throw new Error(configWarning());const data=Object.fromEntries(new FormData(form).entries());Object.keys(data).forEach(k=>data[k]=clean(data[k]));await addDoc(collection(db,collectionName),{...data,...extra,status:"New",createdAt:serverTimestamp()});}
@@ -49,7 +39,7 @@ if(adminLogin){if(!configured)status($("#login-status"),configWarning(),"error")
  accountTrigger?.addEventListener("click",()=>{const open=!account.classList.contains("open");account.classList.toggle("open",open);accountTrigger.setAttribute("aria-expanded",String(open));});
  document.addEventListener("click",e=>{if(account&&!account.contains(e.target))closeAccount();});
  $("#logout")?.addEventListener("click",async()=>{const b=$("#logout");b.disabled=true;b.textContent="Signing out…";b.classList.add("is-signing-out");try{await signOut(auth);closeAccount();}catch(err){status($("#login-status"),"Sign out failed: "+err.message,"error");b.disabled=false;b.textContent="↪ Sign out";b.classList.remove("is-signing-out");}});
- onAuthStateChanged(auth,user=>{const logoutButton=$("#logout");if(logoutButton){logoutButton.disabled=false;logoutButton.textContent="↪ Sign out";logoutButton.classList.remove("is-signing-out");}if(user&&user.email?.toLowerCase()===ADMIN_EMAIL.toLowerCase()){
+ onAuthStateChanged(auth,user=>{if(user&&user.email?.toLowerCase()===ADMIN_EMAIL.toLowerCase()){
  $("#login-panel").classList.add("hidden");$("#dashboard").classList.remove("hidden");
  const email=user.email||ADMIN_EMAIL;$("#admin-email").textContent=email;$("#admin-menu-email").textContent=email;loadAdmin();
  }else{
@@ -77,12 +67,47 @@ async function loadAdmin(){
  async function openRecord(id){try{const snap=await getDocs(query(collection(db,current)));const found=snap.docs.find(d=>d.id===id);if(!found)return;activeRecord={id,data:found.data(),collection:current};const x=activeRecord.data;$("#modal-title").textContent=labels[current]+" Details";
   const entries=Object.entries(x).filter(([k,v])=>!['createdAt','status','consent'].includes(k)&&v!==undefined);
   modalContent.innerHTML='<div class="record-detail-grid">'+entries.map(([k,v])=>{if(k==='documents'&&v&&typeof v==='object')return `<div class="record-detail"><b>Documents</b><span>${Object.entries(v).map(([dk,path])=>`<button class="btn small outline" type="button" data-modal-doc="${esc(path)}">${esc(nice(dk))}</button>`).join(' ')}</span></div>`;return `<div class="record-detail"><b>${esc(nice(k))}</b><span>${esc(display(v))}</span></div>`;}).join('')+'</div>';
-  modalStatus.innerHTML=statusOptions.map(v=>`<option value="${esc(v)}" ${x.status===v?'selected':''}>${esc(v)}</option>`).join('');status(modalMessage,"");modal.classList.remove('hidden');
+  modalStatus.innerHTML=statusOptions.map(v=>`<option value="${esc(v)}" ${x.status===v?'selected':''}>${esc(v)}</option>`).join('');status(modalMessage,"");
+  const selectLoadButton=$('#select-load-whatsapp');
+  selectLoadButton.hidden=current!=='availableLoads';
+  modal.classList.remove('hidden');
   $$('[data-modal-doc]',modalContent).forEach(b=>b.addEventListener('click',async()=>{try{const url=await getDownloadURL(ref(storage,b.dataset.modalDoc));window.open(url,'_blank','noopener');}catch(e){status(modalMessage,'Unable to open document: '+e.message,'error');}}));
  }catch(e){alert('Unable to open submission: '+e.message);}}
  function closeModal(){modal.classList.add('hidden');activeRecord=null;}
  $$('[data-close-modal]',modal).forEach(b=>b.addEventListener('click',closeModal));document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!modal.classList.contains('hidden'))closeModal();});
- $('#modal-save').addEventListener('click',async()=>{if(!activeRecord)return;const b=$('#modal-save');b.disabled=true;try{const savedStatus=modalStatus.value;await updateDoc(doc(db,activeRecord.collection,activeRecord.id),{status:savedStatus});activeRecord.data.status=savedStatus;status(modalMessage,'Status updated successfully.','success');await render();}catch(e){status(modalMessage,e.message,'error');}finally{b.disabled=false;}});
+ $('#modal-save').addEventListener('click',async()=>{if(!activeRecord)return;const b=$('#modal-save');b.disabled=true;try{await updateDoc(doc(db,activeRecord.collection,activeRecord.id),{status:modalStatus.value});status(modalMessage,'Status updated successfully.','success');await render();activeRecord.data.status=modalStatus.value;}catch(e){status(modalMessage,e.message,'error');}finally{b.disabled=false;}});
+ $('#select-load-whatsapp').addEventListener('click',async()=>{
+  if(!activeRecord||activeRecord.collection!=='availableLoads')return;
+  const x=activeRecord.data;
+  const rawPhone=String(x.mobile||x.phone||x.contact_number||'').replace(/\D/g,'');
+  const phone=rawPhone.length===10&&/^[6-9]/.test(rawPhone)?'91'+rawPhone:(rawPhone.length===12&&rawPhone.startsWith('91')&&/^91[6-9]/.test(rawPhone)?rawPhone:'');
+  if(!phone){status(modalMessage,'Valid 10-digit Indian mobile number is not available in this load post. Please verify the contact number.','error');return;}
+  const parts=[
+   'Hello '+(x.contact_person||x.company_name||'Transporter')+',',
+   '',
+   'Your posted load has been selected by Kavish Enterprises. Our team will contact you shortly to discuss freight and further details.',
+   '',
+   'Load Details:',
+   'Material: '+(x.material||'—'),
+   'Route: '+(x.loading_location||'—')+' to '+(x.unloading_location||'—'),
+   'Quantity: '+(x.quantity||'—')+' '+(x.quantity_unit||''),
+   x.freight?('Freight: '+x.freight+' '+(x.freight_unit||'')):null,
+   x.loading_date?('Loading Date: '+x.loading_date):null,
+   '',
+   'Regards,',
+   'Kavish Enterprises'
+  ].filter(v=>v!==null);
+  const waUrl='https://wa.me/'+phone+'?text='+encodeURIComponent(parts.join('\n'));
+  const waWindow=window.open('about:blank','_blank');
+  const b=$('#select-load-whatsapp');b.disabled=true;b.textContent='Updating…';
+  try{
+   await updateDoc(doc(db,activeRecord.collection,activeRecord.id),{status:'Selected'});
+   activeRecord.data.status='Selected';modalStatus.value='Selected';await render();
+   status(modalMessage,'Load marked as Selected. WhatsApp message is ready; review it and press Send in WhatsApp.','success');
+   if(waWindow)waWindow.location.href=waUrl;else status(modalMessage,'Load selected, but your browser blocked the WhatsApp pop-up. Allow pop-ups and click the button again to open WhatsApp.','error');
+  }catch(e){if(waWindow)waWindow.close();status(modalMessage,'Could not select this load: '+e.message,'error');}
+  finally{b.disabled=false;b.textContent='Select Load & Send WhatsApp';}
+ });
  $('#modal-delete').addEventListener('click',async()=>{if(!activeRecord)return;if(!confirm('Permanently delete this submission? This cannot be undone.'))return;const b=$('#modal-delete');b.disabled=true;try{await deleteDoc(doc(db,activeRecord.collection,activeRecord.id));await render();closeModal();}catch(e){status(modalMessage,e.message,'error');}finally{b.disabled=false;}});
  $$('[data-tab]').forEach(b=>b.addEventListener('click',()=>{$$('[data-tab]').forEach(x=>x.classList.remove('active'));b.classList.add('active');current=b.dataset.tab;$('#current-title').textContent=labels[current];render();}));
  $('#current-title').textContent=labels[current];render();
