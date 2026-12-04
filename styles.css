@@ -23,3 +23,6 @@
 .admin-logout{width:100%;border:0;border-radius:9px;padding:10px 12px;background:#fff1f0;color:#a62b22;text-align:left;font-weight:700;cursor:pointer}
 .admin-logout:hover{background:#ffe2df}
 @media(max-width:600px){.admin-account-email{max-width:190px}.admin-account-menu{width:min(270px,calc(100vw - 40px))}}
+/* Paired numeric quantity/rate and unit controls */
+.unit-input{display:flex;gap:8px;width:100%}.unit-input input{flex:1;min-width:0}.unit-input select{width:112px;flex:0 0 112px}.record-status{white-space:nowrap}.admin-logout.is-signing-out{opacity:.75;cursor:wait}
+@media(max-width:480px){.unit-input select{width:100px;flex-basis:100px}}

@@ -14,6 +14,19 @@ const status=(el,msg,type="")=>{if(el){el.textContent=msg;el.className="status "
 const clean=(s)=>String(s||"").trim();
 function nav(){const t=$(".menu-toggle"),l=$(".navlinks");t?.addEventListener("click",()=>l.classList.toggle("open"));}
 nav();
+// Strict form validation: text-only fields, Indian 10-digit mobiles, and numeric quantity/rate fields.
+document.addEventListener("input",e=>{
+ const el=e.target;
+ if(el.matches("[data-word-only]")) el.value=el.value.replace(/[^A-Za-z ]/g,"").replace(/\s{2,}/g," ");
+ if(el.matches("[data-mobile-10]")) el.value=el.value.replace(/\D/g,"").slice(0,10);
+ if(el.matches('input[type="number"]')) { /* native number control blocks non-numeric input */ }
+});
+document.addEventListener("submit",e=>{
+ const form=e.target;if(!(form instanceof HTMLFormElement))return;
+ for(const el of form.querySelectorAll("[data-word-only]")){el.value=el.value.trim().replace(/\s{2,}/g," ");el.setCustomValidity(el.value&&!/^[A-Za-z ]+$/.test(el.value)?"Use letters and spaces only.":"");if(!el.checkValidity()){e.preventDefault();el.reportValidity();el.focus();return;}}
+ for(const el of form.querySelectorAll("[data-mobile-10]")){el.value=el.value.replace(/\D/g,"").slice(0,10);const valid=/^[6-9][0-9]{9}$/.test(el.value);el.setCustomValidity(valid?"":"Enter exactly 10 digits, starting with 6, 7, 8 or 9.");if(!valid){e.preventDefault();el.reportValidity();el.focus();return;}}
+ for(const el of form.querySelectorAll('input[type="number"]')){if(el.value!==""&&(!Number.isFinite(Number(el.value))||Number(el.value)<Number(el.min||0))){e.preventDefault();el.reportValidity();el.focus();return;}}
+},true);
 function configWarning(){return !configured ? "Firebase setup pending. Add your separate Firebase web-app config in firebase-config.js before accepting live submissions." : ""}
 async function uploadFile(file,path){if(!file)return "";if(file.size>8*1024*1024)throw new Error("Each document must be 8 MB or smaller.");const allowed=["image/jpeg","image/png","application/pdf"];if(!allowed.includes(file.type))throw new Error("Upload JPG, PNG or PDF files only.");const r=ref(storage,path);await uploadBytes(r,file,{contentType:file.type});return r.fullPath;}
 async function saveForm(form,collectionName,extra={}){if(!configured)throw new Error(configWarning());const data=Object.fromEntries(new FormData(form).entries());Object.keys(data).forEach(k=>data[k]=clean(data[k]));await addDoc(collection(db,collectionName),{...data,...extra,status:"New",createdAt:serverTimestamp()});}
@@ -35,8 +48,8 @@ if(adminLogin){if(!configured)status($("#login-status"),configWarning(),"error")
  const closeAccount=()=>{account?.classList.remove("open");accountTrigger?.setAttribute("aria-expanded","false");};
  accountTrigger?.addEventListener("click",()=>{const open=!account.classList.contains("open");account.classList.toggle("open",open);accountTrigger.setAttribute("aria-expanded",String(open));});
  document.addEventListener("click",e=>{if(account&&!account.contains(e.target))closeAccount();});
- $("#logout")?.addEventListener("click",async()=>{const b=$("#logout");b.disabled=true;b.textContent="Signing out…";try{await signOut(auth);closeAccount();}catch(err){status($("#login-status"),"Sign out failed: "+err.message,"error");b.disabled=false;b.textContent="↪ Sign out";}});
- onAuthStateChanged(auth,user=>{if(user&&user.email?.toLowerCase()===ADMIN_EMAIL.toLowerCase()){
+ $("#logout")?.addEventListener("click",async()=>{const b=$("#logout");b.disabled=true;b.textContent="Signing out…";b.classList.add("is-signing-out");try{await signOut(auth);closeAccount();}catch(err){status($("#login-status"),"Sign out failed: "+err.message,"error");b.disabled=false;b.textContent="↪ Sign out";b.classList.remove("is-signing-out");}});
+ onAuthStateChanged(auth,user=>{const logoutButton=$("#logout");if(logoutButton){logoutButton.disabled=false;logoutButton.textContent="↪ Sign out";logoutButton.classList.remove("is-signing-out");}if(user&&user.email?.toLowerCase()===ADMIN_EMAIL.toLowerCase()){
  $("#login-panel").classList.add("hidden");$("#dashboard").classList.remove("hidden");
  const email=user.email||ADMIN_EMAIL;$("#admin-email").textContent=email;$("#admin-menu-email").textContent=email;loadAdmin();
  }else{
@@ -57,7 +70,7 @@ async function loadAdmin(){
   const snap=await getDocs(query(collection(db,current),orderBy("createdAt","desc")));
   if(!snap.size){panel.innerHTML='<div class="admin-empty">No submissions in this section yet.</div>';return;}
   let html='<div class="admin-record-list">';
-  snap.forEach(d=>{const x=d.data();const name=x.name||x.full_name||x.company_name||x.contact_person||x.email||"New submission";const phone=x.phone||x.mobile||x.contact_number||"Mobile not provided";const date=x.createdAt?.toDate?.().toLocaleDateString("en-IN")||"Date unavailable";html+=`<article class="admin-record-card"><div class="admin-record-top"><span class="record-status">${esc(x.status||"New")}</span><small>${esc(date)}</small></div><h3>${esc(name)}</h3><div class="admin-record-meta"><span>${esc(phone)}</span><span>${esc(x.email||x.from_location||x.loading_location||"")}</span></div><button class="btn small blue" type="button" data-open-record="${esc(d.id)}">View Details</button></article>`;});
+  snap.forEach(d=>{const x=d.data();const name=x.name||x.full_name||x.company_name||x.contact_person||x.email||"New submission";const phone=x.phone||x.mobile||x.contact_number||"Mobile not provided";const date=x.createdAt?.toDate?.().toLocaleDateString("en-IN")||"Date unavailable";html+=`<article class="admin-record-card"><div class="admin-record-top"><span class="record-status">Status: ${esc(x.status||"New")}</span><small>${esc(date)}</small></div><h3>${esc(name)}</h3><div class="admin-record-meta"><span>${esc(phone)}</span><span>${esc(x.email||x.from_location||x.loading_location||"")}</span></div><button class="btn small blue" type="button" data-open-record="${esc(d.id)}">View Details</button></article>`;});
   html+='</div>';panel.innerHTML=html;
   $$('[data-open-record]',panel).forEach(b=>b.addEventListener('click',()=>openRecord(b.dataset.openRecord)));
  }catch(e){panel.innerHTML=`<p class="status error">${esc(e.message)}</p>`;}}
@@ -69,7 +82,7 @@ async function loadAdmin(){
  }catch(e){alert('Unable to open submission: '+e.message);}}
  function closeModal(){modal.classList.add('hidden');activeRecord=null;}
  $$('[data-close-modal]',modal).forEach(b=>b.addEventListener('click',closeModal));document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!modal.classList.contains('hidden'))closeModal();});
- $('#modal-save').addEventListener('click',async()=>{if(!activeRecord)return;const b=$('#modal-save');b.disabled=true;try{await updateDoc(doc(db,activeRecord.collection,activeRecord.id),{status:modalStatus.value});status(modalMessage,'Status updated successfully.','success');await render();setTimeout(closeModal,450);}catch(e){status(modalMessage,e.message,'error');}finally{b.disabled=false;}});
+ $('#modal-save').addEventListener('click',async()=>{if(!activeRecord)return;const b=$('#modal-save');b.disabled=true;try{const savedStatus=modalStatus.value;await updateDoc(doc(db,activeRecord.collection,activeRecord.id),{status:savedStatus});activeRecord.data.status=savedStatus;status(modalMessage,'Status updated successfully.','success');await render();}catch(e){status(modalMessage,e.message,'error');}finally{b.disabled=false;}});
  $('#modal-delete').addEventListener('click',async()=>{if(!activeRecord)return;if(!confirm('Permanently delete this submission? This cannot be undone.'))return;const b=$('#modal-delete');b.disabled=true;try{await deleteDoc(doc(db,activeRecord.collection,activeRecord.id));await render();closeModal();}catch(e){status(modalMessage,e.message,'error');}finally{b.disabled=false;}});
  $$('[data-tab]').forEach(b=>b.addEventListener('click',()=>{$$('[data-tab]').forEach(x=>x.classList.remove('active'));b.classList.add('active');current=b.dataset.tab;$('#current-title').textContent=labels[current];render();}));
  $('#current-title').textContent=labels[current];render();
