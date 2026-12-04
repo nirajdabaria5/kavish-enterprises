@@ -59,3 +59,5 @@ Keep the existing Vercel project and replace its website files with these files.
 - **Re-publish firestore.rules in Firebase Console** (admin can now create loads; removed collections are locked).
 - Tanker Offers: **Confirm Tanker & Send on WhatsApp** builds a loading-confirmation message (tanker no., driver, load details, instructions), saves it on the offer and opens WhatsApp (wa.me) to the tanker owner; optionally closes the load on the website. Party name/rate are never included.
 - Load numbers: each load gets `KE/<Month>/<Year>/<NN>` (monthly serial) when it is posted live; shown on the website, in admin, enquiries and the WhatsApp message. Counter is kept in the admin-only `counters` collection (publish firestore.rules again).
+- Request a Tanker records can also be posted live with a commission cut (Reject / Post Live on Website / Close), same as Load Available. Get a Quote keeps the normal status dropdown.
+- **+ Add Own Load** posts directly live on the website (no commission, rate entered is the rate shown) and gets a load number immediately.
