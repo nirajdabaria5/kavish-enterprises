@@ -9,11 +9,11 @@ service cloud.firestore {
       return request.resource.data.keys().size() <= 45;
     }
     match /customerEnquiries/{id} {
-      allow create: if request.auth == null && validPublicCreate();
+      allow create: if validPublicCreate();
       allow read, update, delete: if isAdmin();
     }
     match /availableLoads/{id} {
-      allow create: if (request.auth == null && validPublicCreate()) || isAdmin();
+      allow create: if validPublicCreate();
       allow read, update, delete: if isAdmin();
     }
     match /publicLoads/{id} {
@@ -21,8 +21,11 @@ service cloud.firestore {
       allow create, update, delete: if isAdmin();
     }
     match /loadEnquiries/{id} {
-      allow create: if request.auth == null && validPublicCreate();
+      allow create: if validPublicCreate();
       allow read, update, delete: if isAdmin();
+    }
+    match /counters/{id} {
+      allow read, write: if isAdmin();
     }
     match /{document=**} {
       allow read, write: if false;

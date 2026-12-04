@@ -1,7 +1,7 @@
 
 import { initializeApp } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-app.js";
 import { getAuth, signInWithEmailAndPassword, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-auth.js";
-import { getFirestore, collection, addDoc, getDocs, updateDoc, deleteDoc, doc, serverTimestamp, query, orderBy, writeBatch } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-firestore.js";
+import { getFirestore, collection, addDoc, getDocs, updateDoc, deleteDoc, doc, serverTimestamp, query, orderBy, writeBatch, runTransaction } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-firestore.js";
 import { getStorage, ref, uploadBytes, getDownloadURL } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-storage.js";
 import { firebaseConfig, ADMIN_EMAIL } from "./firebase-config.js";
 
@@ -24,7 +24,7 @@ customerForm?.addEventListener("submit",async e=>{e.preventDefault();const s=$("
 const loadForm=$("#load-form");
 loadForm?.addEventListener("submit",async e=>{e.preventDefault();const s=$("#form-status");try{await saveForm(loadForm,"availableLoads");loadForm.reset();status(s,"Load posted for admin review.","success");}catch(err){status(s,err.message,"error");}});
 const publicLoadBoard=$("#public-load-board");
-if(publicLoadBoard){(async()=>{try{if(!configured)throw new Error(configWarning());const snap=await getDocs(query(collection(db,"publicLoads"),orderBy("publishedAt","desc")));if(!snap.size){publicLoadBoard.innerHTML='<div class="admin-empty">No live loads at the moment. Please check again later.</div>';return;}publicLoadBoard.innerHTML=snap.docs.map(d=>{const x=d.data();const safe=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));const qty=[x.quantity,x.quantity_unit].filter(Boolean).join(" ");const marketRate=x.market_rate!==undefined&&x.market_rate!==""?`₹${safe(x.market_rate)} ${safe(x.market_rate_unit||"")}`:"Rate on enquiry";return `<article class="public-load-card"><span class="kicker">Live Load Requirement</span><h3>${safe(x.material||"Material details on enquiry")}</h3><div class="public-load-grid"><div><small>Loading</small><b>${safe(x.loading_location||"To be confirmed")}</b></div><div><small>Unloading</small><b>${safe(x.unloading_location||"To be confirmed")}</b></div><div><small>Quantity</small><b>${safe(qty||"On enquiry")}</b></div><div><small>Market Freight</small><b>${marketRate}</b></div><div><small>Loading Date</small><b>${safe(x.loading_date||"To be confirmed")}</b></div><div><small>Vehicle</small><b>${safe(x.vehicle_requirement||"As per requirement")}</b></div></div><button class="btn blue small" type="button" data-enquire-load="${safe(d.id)}" data-material="${safe(x.material||"")}" data-route="${safe((x.loading_location||"")+" to "+(x.unloading_location||""))}">Enquire to Kavish Enterprises</button></article>`;}).join("");$$('[data-enquire-load]',publicLoadBoard).forEach(b=>b.addEventListener('click',()=>{const form=$("#load-enquiry-form");if(!form)return;form.elements.load_id.value=b.dataset.enquireLoad;form.elements.load_summary.value=(b.dataset.material+" | "+b.dataset.route).trim();form.scrollIntoView({behavior:"smooth",block:"center"});}));}catch(e){publicLoadBoard.innerHTML=`<p class="status error">${String(e.message).replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]))}</p>`;}})();}
+if(publicLoadBoard){(async()=>{try{if(!configured)throw new Error(configWarning());const snap=await getDocs(query(collection(db,"publicLoads"),orderBy("publishedAt","desc")));if(!snap.size){publicLoadBoard.innerHTML='<div class="admin-empty">No live loads at the moment. Please check again later.</div>';return;}publicLoadBoard.innerHTML=snap.docs.map(d=>{const x=d.data();const safe=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));const qty=[x.quantity,x.quantity_unit].filter(Boolean).join(" ");const marketRate=x.market_rate!==undefined&&x.market_rate!==""?`₹${safe(x.market_rate)} ${safe(x.market_rate_unit||"")}`:"Rate on enquiry";return `<article class="public-load-card"><span class="kicker">Live Load Requirement</span>${x.load_no?`<div class="load-no">Load No: ${safe(x.load_no)}</div>`:""}<h3>${safe(x.material||"Material details on enquiry")}</h3><div class="public-load-grid"><div><small>Loading</small><b>${safe(x.loading_location||"To be confirmed")}</b></div><div><small>Unloading</small><b>${safe(x.unloading_location||"To be confirmed")}</b></div><div><small>Quantity</small><b>${safe(qty||"On enquiry")}</b></div><div><small>Market Freight</small><b>${marketRate}</b></div><div><small>Loading Date</small><b>${safe(x.loading_date||"To be confirmed")}</b></div><div><small>Vehicle</small><b>${safe(x.vehicle_requirement||"As per requirement")}</b></div></div><button class="btn blue small" type="button" data-enquire-load="${safe(d.id)}" data-load-no="${safe(x.load_no||"")}" data-material="${safe(x.material||"")}" data-route="${safe((x.loading_location||"")+" to "+(x.unloading_location||""))}">Enquire to Kavish Enterprises</button></article>`;}).join("");$$('[data-enquire-load]',publicLoadBoard).forEach(b=>b.addEventListener('click',()=>{const form=$("#load-enquiry-form");if(!form)return;form.elements.load_id.value=b.dataset.enquireLoad;form.elements.load_no.value=b.dataset.loadNo||"";form.elements.load_summary.value=((b.dataset.loadNo?b.dataset.loadNo+" | ":"")+b.dataset.material+" | "+b.dataset.route).trim();form.scrollIntoView({behavior:"smooth",block:"center"});}));}catch(e){publicLoadBoard.innerHTML=`<p class="status error">${String(e.message).replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]))}</p>`;}})();}
 const loadEnquiryForm=$("#load-enquiry-form");
 loadEnquiryForm?.addEventListener("submit",async e=>{e.preventDefault();const s=$("#enquiry-status");const b=$("button[type=submit]",loadEnquiryForm);b.disabled=true;status(s,"Sending enquiry…");try{await saveForm(loadEnquiryForm,"loadEnquiries");loadEnquiryForm.reset();status(s,"Thank you. Your enquiry has been sent to Kavish Enterprises.","success");}catch(err){status(s,err.message,"error");}finally{b.disabled=false;}});
 const adminLogin=$("#admin-login");
@@ -46,6 +46,8 @@ if(adminLogin){if(!configured)status($("#login-status"),configWarning(),"error")
 }
 async function loadAdmin(){
  if(window.__adminRender){window.__adminRender();return;}
+ const MONTHS=["January","February","March","April","May","June","July","August","September","October","November","December"];
+ async function nextLoadNo(){const n=new Date(new Date().toLocaleString("en-US",{timeZone:"Asia/Kolkata"}));const y=n.getFullYear(),m=n.getMonth();const key=y+"-"+String(m+1).padStart(2,"0");const seq=await runTransaction(db,async tx=>{const r=doc(db,"counters",key);const s=await tx.get(r);const v=(s.exists()?Number(s.data().n)||0:0)+1;tx.set(r,{n:v});return v;});return `KE/${MONTHS[m]}/${y}/${String(seq).padStart(2,"0")}`;}
  const tabs=["requestTanker","quoteRequests","availableLoads","loadEnquiries"];
  const labels={requestTanker:"Request a Tanker",quoteRequests:"Get a Quote",availableLoads:"Loads (Post on Website)",loadEnquiries:"Tanker Offers (on Live Loads)"};
  const collectionForTab=tab=>(tab==="requestTanker"||tab==="quoteRequests")?"customerEnquiries":tab;
@@ -63,14 +65,14 @@ async function loadAdmin(){
   const visibleDocs=snap.docs.filter(d=>{if(current==="requestTanker")return d.data().enquiry_type==="Request a Tanker";if(current==="quoteRequests")return d.data().enquiry_type==="Get Freight Quotation";return true;});
   if(!visibleDocs.length){panel.innerHTML=bar+'<div class="admin-empty">No submissions in this section yet.</div>';bindBar();return;}
   let html=bar+'<div class="admin-record-list">';
-  visibleDocs.forEach(d=>{const x=d.data();const name=x.name||x.full_name||x.company_name||x.contact_person||x.email||"New submission";const phone=x.phone||x.mobile||x.contact_number||"Mobile not provided";const date=x.createdAt?.toDate?.().toLocaleDateString("en-IN")||"Date unavailable";html+=`<article class="admin-record-card"><div class="admin-record-top"><span class="record-status">${esc(x.publicStatus||x.status||"New")}</span><small>${esc(date)}</small></div><h3>${esc(name)}</h3><div class="admin-record-meta"><span>${esc(phone)}</span><span>${esc(x.email||x.from_location||x.loading_location||x.load_summary||"")}</span>${x.tanker_capacity?`<span>Tanker: ${esc(x.tanker_capacity)}</span>`:""}</div><button class="btn small blue" type="button" data-open-record="${esc(d.id)}">View Details</button></article>`;});
+  visibleDocs.forEach(d=>{const x=d.data();const name=x.name||x.full_name||x.company_name||x.contact_person||x.email||"New submission";const phone=x.phone||x.mobile||x.contact_number||"Mobile not provided";const date=x.createdAt?.toDate?.().toLocaleDateString("en-IN")||"Date unavailable";html+=`<article class="admin-record-card"><div class="admin-record-top"><span class="record-status">${esc(x.publicStatus||x.status||"New")}</span><small>${esc(date)}</small></div><h3>${esc(name)}</h3><div class="admin-record-meta"><span>${esc(phone)}</span><span>${esc(x.email||x.from_location||x.loading_location||x.load_summary||"")}</span>${x.tanker_capacity?`<span>Tanker: ${esc(x.tanker_capacity)}</span>`:""}${x.load_no?`<span><b>${esc(x.load_no)}</b></span>`:""}</div><button class="btn small blue" type="button" data-open-record="${esc(d.id)}">View Details</button></article>`;});
   html+='</div>';panel.innerHTML=html;bindBar();
   $$('[data-open-record]',panel).forEach(b=>b.addEventListener('click',()=>openRecord(b.dataset.openRecord)));
  }catch(e){panel.innerHTML=`<p class="status error">${esc(e.message)}</p>`;}}
  async function openRecord(id){try{const sourceCollection=collectionForTab(current);const snap=await getDocs(query(collection(db,sourceCollection)));const found=snap.docs.find(d=>d.id===id);if(!found)return;activeRecord={id,data:found.data(),collection:sourceCollection};const x=activeRecord.data;$("#modal-title").textContent=labels[current]+" Details";
-  const entries=Object.entries(x).filter(([k,v])=>!['createdAt','status','consent'].includes(k)&&v!==undefined);
+  const entries=Object.entries(x).filter(([k,v])=>!['createdAt','status','consent','confirmation','load_id'].includes(k)&&v!==undefined);
   modalContent.innerHTML='<div class="record-detail-grid">'+entries.map(([k,v])=>{if(k==='documents'&&v&&typeof v==='object')return `<div class="record-detail"><b>Documents</b><span>${Object.entries(v).map(([dk,path])=>`<button class="btn small outline" type="button" data-modal-doc="${esc(path)}">${esc(nice(dk))}</button>`).join(' ')}</span></div>`;return `<div class="record-detail"><b>${esc(nice(k))}</b><span>${esc(display(v))}</span></div>`;}).join('')+'</div>';
-  modalStatus.innerHTML=statusOptions.map(v=>`<option value="${esc(v)}" ${x.status===v?'selected':''}>${esc(v)}</option>`).join('');status(modalMessage,"");
+  modalStatus.onchange=null;modalStatus.innerHTML=statusOptions.map(v=>`<option value="${esc(v)}" ${x.status===v?'selected':''}>${esc(v)}</option>`).join('');status(modalMessage,"");
   const isLoad=current==='availableLoads';
   $('#generic-status-wrap').hidden=isLoad;$('#modal-save').hidden=isLoad;
   $('#reject-load').hidden=!isLoad || x.publicStatus==='Published';
@@ -87,6 +89,50 @@ async function loadAdmin(){
    const updateMarketRate=()=>{const source=Number(sourceRateEl.value||0),commission=Number(cutEl.value||0);if(sourceRateEl.value!==''){marketRateEl.value=Math.max(0,source-commission).toFixed(2).replace(/\.00$/,'');marketUnitEl.value=unitEl.value;}const unit=marketUnitEl.value||unitEl.value;const total=(commission*qty);calc.textContent=`Market rate: ₹${marketRateEl.value||'—'} ${unit} | Commission: ₹${commission} per ${unit.replace('per ','')} × ${qty||'—'} ${x.quantity_unit||''}`;commissionSummary.textContent=`₹${commission} per ${unit.replace('per ','')} × ${qty||0} ${x.quantity_unit||''} = ₹${total.toLocaleString('en-IN',{maximumFractionDigits:2})} expected commission`;};
    sourceRateEl.addEventListener('input',updateMarketRate);cutEl.addEventListener('input',updateMarketRate);unitEl.addEventListener('change',updateMarketRate);marketRateEl.addEventListener('input',()=>{const unit=marketUnitEl.value||unitEl.value;calc.textContent=`Market rate: ₹${marketRateEl.value||'—'} ${unit}`;});$$('[data-cut]',modalContent).forEach(c=>c.addEventListener('click',()=>{cutEl.value=c.dataset.cut;updateMarketRate();}));updateMarketRate();
   }
+  if(current==='loadEnquiries'){
+   const loadId=x.load_id||'';let ld=null;
+   if(loadId){try{const ls=await getDocs(query(collection(db,'availableLoads')));const f=ls.docs.find(d=>d.id===loadId);if(f)ld=f.data();}catch(e){}}
+   const pc=x.confirmation||{};if(!x.load_no&&ld&&ld.load_no)modalContent.insertAdjacentHTML('afterbegin',`<p class="load-no">Load No: ${esc(ld.load_no)}</p>`);
+   const prev=pc.tankerNumber?`<p class="status success">Pehle confirmation bheja gaya: ${esc(pc.tankerNumber)}${pc.confirmedAt?.toDate?' — '+esc(pc.confirmedAt.toDate().toLocaleString('en-IN')):''}</p>`:'';
+   modalContent.insertAdjacentHTML('beforeend',`<section class="internal-commercial confirm-box"><h3>Confirm Tanker &amp; Send on WhatsApp</h3><p>Deal final hone par tanker aur driver ki details bharo. Message neeche ban jayega (edit kar sakte ho). Send dabane par WhatsApp khulega, wahan Send dabao.</p><div class="fields"><div class="field"><label>Tanker Number *</label><input name="tanker_number" placeholder="MH43 BX 1234" value="${esc(pc.tankerNumber||'')}"></div><div class="field"><label>Driver Name</label><input name="driver_name" value="${esc(pc.driverName||'')}"></div><div class="field"><label>Driver Mobile *</label><input name="driver_mobile" type="tel" inputmode="numeric" maxlength="10" value="${esc(pc.driverMobile||'')}"></div><div class="field"><label>Report by (date &amp; time)</label><input name="report_by" type="datetime-local" value="${esc(pc.reportBy||'')}"></div><div class="field full"><label>Extra instruction (exact address / gate / contact person)</label><input name="extra" value="${esc(pc.extra||'')}"></div><div class="field full"><label>Ye message tanker wale ko jayega (yahin edit kar sakte ho)</label><textarea name="wa_message" rows="18"></textarea><button type="button" class="btn small outline" id="reset-wa" style="margin-top:8px">↺ Message dobara banao (edit hata do)</button><div class="hint">Jo yahan likha hai wahi WhatsApp mein jayega. Upar ke boxes badalne par ye apne aap update hota hai, jab tak aap ise khud edit nahi karte.</div></div></div>${(loadId&&ld)?'<label class="check"><input type="checkbox" name="close_after" checked> Send ke baad is load ko website se hata do (Close)</label>':''}<div class="form-actions"><button type="button" class="btn blue" id="send-wa">Send Confirmation on WhatsApp</button></div><p id="wa-status" class="status"></p>${prev}</section>`);
+   modalContent.insertAdjacentHTML('afterbegin','<div class="confirm-hint">Deal final ho gayi? <button type="button" class="btn small blue" id="goto-confirm">WhatsApp Confirmation bhejo ↓</button></div>');
+   const confirmBox=$('.confirm-box',modalContent);
+   const goConfirm=()=>confirmBox.scrollIntoView({behavior:'smooth',block:'start'});
+   $('#goto-confirm',modalContent).addEventListener('click',goConfirm);
+   modalStatus.onchange=()=>{if(modalStatus.value==='Selected'){status(modalMessage,'Selected: ab neeche tanker/driver details bharke WhatsApp confirmation bhejo.','success');goConfirm();}};
+   const val=n=>($('[name="'+n+'"]',modalContent)?.value||'').trim();
+   const dmy=v=>String(v||'').split('-').reverse().join('-');
+   const fmtDT=v=>{if(!v)return '';const d=new Date(v);return isNaN(d)?'':d.toLocaleString('en-IN',{day:'numeric',month:'short',year:'numeric',hour:'numeric',minute:'2-digit',hour12:true});};
+   const build=()=>{const mp=(ld&&ld.marketPricing)||{};const L=[];
+    L.push(`Namaste ${x.name||''},`,'','Kavish Enterprises ki taraf se *LOADING CONFIRMATION*:','',`Aapka tanker *${val('tanker_number').toUpperCase()||'____'}* (driver: ${val('driver_name')||'____'}, mobile: ${val('driver_mobile')||'____'}) is load ke liye *SELECT* ho gaya hai.`,'','*Load Details*');
+    if(ld){if(ld.load_no)L.push(`Load No: ${ld.load_no}`);if(ld.material)L.push(`Material: ${ld.material}`);L.push(`Loading: ${ld.loading_location||'-'}`,`Unloading: ${ld.unloading_location||'-'}`);if(ld.quantity)L.push(`Quantity: ${ld.quantity} ${ld.quantity_unit||''}`);if(ld.loading_date)L.push(`Loading Date: ${dmy(ld.loading_date)}`);if(mp.marketRate)L.push(`Freight: ₹${mp.marketRate} ${mp.marketRateUnit||''}`);}
+    else if(x.load_summary)L.push(`Load: ${x.load_summary}`);
+    L.push('','*Zaroori Instructions*',`1. Driver ko ${fmtDT(val('report_by'))?fmtDT(val('report_by'))+' tak':'time par'} loading location par report karna hai.`,'2. Tanker saaf aur is material ke liye suitable hona chahiye.','3. Driver ke paas valid DL (hazardous load ke liye HGC), tanker ke RC, fitness, permit, insurance aur PUC saath mein hon.','4. Loading/unloading ke time safety rules follow karein aur driver tanker ke paas rahe.','5. Koi bhi dikkat ya delay ho to turant call ya WhatsApp karein.');
+    if(val('extra'))L.push('',`*Note:* ${val('extra')}`);
+    L.push('','Contact: Kavish Enterprises — 7718828871 / 9869175163','Dhanyavaad.');return L.join('\n');};
+   const msgEl=$('[name="wa_message"]',modalContent);let edited=false;msgEl.addEventListener('input',()=>{edited=true;});
+   ['tanker_number','driver_name','driver_mobile','report_by','extra'].forEach(n=>$('[name="'+n+'"]',modalContent).addEventListener('input',()=>{if(!edited)msgEl.value=build();}));
+   msgEl.value=build();
+   $('#reset-wa',modalContent).addEventListener('click',()=>{edited=false;msgEl.value=build();});
+   $('#send-wa',modalContent).addEventListener('click',async()=>{
+    const st=$('#wa-status',modalContent),b=$('#send-wa',modalContent);
+    const tn=val('tanker_number').toUpperCase().replace(/\s+/g,' '),dm=val('driver_mobile').replace(/\D/g,''),to=String(x.mobile||'').replace(/\D/g,'').slice(-10),msg=msgEl.value.trim();
+    if(!tn){status(st,'Tanker number daalo.','error');return;}
+    if(!/^[6-9][0-9]{9}$/.test(dm)){status(st,'Driver ka 10 digit mobile number sahi daalo.','error');return;}
+    if(!/^[6-9][0-9]{9}$/.test(to)){status(st,'Tanker wale ka mobile number sahi nahi hai.','error');return;}
+    const w=window.open('about:blank','_blank');b.disabled=true;
+    try{
+     const conf={tankerNumber:tn,driverName:val('driver_name'),driverMobile:dm,reportBy:val('report_by'),extra:val('extra'),message:msg,confirmedAt:serverTimestamp()};
+     const closeIt=$('[name="close_after"]',modalContent)?.checked;
+     if(closeIt){const bt=writeBatch(db);bt.update(doc(db,'loadEnquiries',activeRecord.id),{status:'Selected',confirmation:conf});bt.delete(doc(db,'publicLoads',loadId));bt.update(doc(db,'availableLoads',loadId),{publicStatus:'Closed',closedAt:serverTimestamp(),status:'Closed'});await bt.commit();}
+     else{await updateDoc(doc(db,'loadEnquiries',activeRecord.id),{status:'Selected',confirmation:conf});}
+     activeRecord.data.status='Selected';modalStatus.value='Selected';
+     const url='https://wa.me/91'+to+'?text='+encodeURIComponent(msg);
+     if(w){w.location.href=url;status(st,'Saved. WhatsApp khul gaya, wahan Send dabao.','success');}else{st.className='status success';st.innerHTML=`Saved. <a href="${esc(url)}" target="_blank" rel="noopener">Yahan dabake WhatsApp kholo</a>`;}
+     await render();
+    }catch(err){if(w)w.close();status(st,'Could not save: '+(err.code?err.code+' — ':'')+err.message,'error');}finally{b.disabled=false;}
+   });
+  }
   modal.classList.remove('hidden');
   $$('[data-modal-doc]',modalContent).forEach(b=>b.addEventListener('click',async()=>{try{const url=await getDownloadURL(ref(storage,b.dataset.modalDoc));window.open(url,'_blank','noopener');}catch(e){status(modalMessage,'Unable to open document: '+e.message,'error');}}));
  }catch(e){alert('Unable to open submission: '+e.message);}}
@@ -100,6 +146,7 @@ async function loadAdmin(){
   const b=$('#publish-load');b.disabled=true;const oldLabel=b.textContent;b.textContent='Publishing…';
   try{
    const x=activeRecord.data;
+   const loadNo=x.load_no||await nextLoadNo();
    const sourceRateRaw=$('[name="source_rate"]',modalContent)?.value??'';
    const cutRaw=$('[name="market_cut_per_unit"]',modalContent)?.value??'';
    const sourceRate=sourceRateRaw===''?null:Number(sourceRateRaw);
@@ -116,14 +163,14 @@ async function loadAdmin(){
    const finalMarketRate=marketRate===null?calculatedRate:marketRate;
    if(finalMarketRate===null||!Number.isFinite(finalMarketRate))throw new Error('Market posting rate could not be calculated. Check party rate and commission cut.');
    if(sourceUnit!==marketUnit)throw new Error('Party rate unit and market rate unit must match.');
-   const publicData={material:x.material||'',loading_location:x.loading_location||'',unloading_location:x.unloading_location||'',quantity:x.quantity||'',quantity_unit:x.quantity_unit||'',loading_date:x.loading_date||'',vehicle_requirement:x.vehicle_requirement||'',market_rate:finalMarketRate===null?'':String(finalMarketRate),market_rate_unit:marketUnit,publicStatus:'Published',publishedAt:serverTimestamp()};
+   const publicData={load_no:loadNo,material:x.material||'',loading_location:x.loading_location||'',unloading_location:x.unloading_location||'',quantity:x.quantity||'',quantity_unit:x.quantity_unit||'',loading_date:x.loading_date||'',vehicle_requirement:x.vehicle_requirement||'',market_rate:finalMarketRate===null?'':String(finalMarketRate),market_rate_unit:marketUnit,publicStatus:'Published',publishedAt:serverTimestamp()};
    const marketPricing={sourceRate:sourceRate===null?'':String(sourceRate),sourceRateUnit:sourceUnit,commissionCut:String(cut),marketRate:finalMarketRate===null?'':String(finalMarketRate),marketRateUnit:marketUnit};
    const batch=writeBatch(db);
-   batch.update(doc(db,'availableLoads',activeRecord.id),{marketPricing,publicStatus:'Published',publishedAt:serverTimestamp(),status:'Published'});
+   batch.update(doc(db,'availableLoads',activeRecord.id),{load_no:loadNo,marketPricing,publicStatus:'Published',publishedAt:serverTimestamp(),status:'Published'});
    batch.set(doc(db,'publicLoads',activeRecord.id),publicData);
    await batch.commit();
-   activeRecord.data.marketPricing=marketPricing;activeRecord.data.publicStatus='Published';activeRecord.data.status='Published';modalStatus.value='Published';
-   status(modalMessage,'Load is now LIVE on the website. Only basic details and market rate are public.','success');
+   activeRecord.data.marketPricing=marketPricing;activeRecord.data.load_no=loadNo;activeRecord.data.publicStatus='Published';activeRecord.data.status='Published';modalStatus.value='Published';
+   status(modalMessage,'Load '+loadNo+' is now LIVE on the website. Only basic details and market rate are public.','success');
    $('#close-load').hidden=false;$('#reject-load').hidden=true;b.hidden=true;b.textContent=oldLabel;await render();
   }catch(e){const hint=e.code==='permission-denied'?' Publish permission denied: open Firebase Console → Firestore Database → Rules and publish the included firestore.rules file.':'';status(modalMessage,'Could not publish load: '+(e.code?e.code+' — ':'')+e.message+hint,'error');}
   finally{b.disabled=false;if(b.textContent==='Publishing…')b.textContent=oldLabel;}

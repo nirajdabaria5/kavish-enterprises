@@ -33,3 +33,8 @@
 
 /* v2 */
 [hidden]{display:none!important}.chip-row{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:12px;font-size:13px;font-weight:700;color:var(--navy)}.own-load-bar{margin:6px 0 14px}.own-load-form{background:#fff;border:1px solid var(--line);border-radius:14px;padding:20px;margin-bottom:18px}.own-load-form h3{margin:0 0 14px;color:var(--navy)}
+
+.check{display:flex;gap:8px;align-items:center;margin-top:14px;font-size:13px;font-weight:700;color:var(--navy)}.confirm-box textarea{font-family:inherit;line-height:1.45}
+.load-no{font-weight:800;color:var(--navy);font-size:13px;margin:4px 0 0}
+.confirm-hint{background:#eef6ff;border:1px solid #c9def7;border-radius:10px;padding:10px 12px;margin-bottom:12px;display:flex;gap:10px;align-items:center;flex-wrap:wrap;font-weight:700;color:#163b65;font-size:14px}
+.confirm-box textarea[name=wa_message]{font-size:14px;background:#f0f9f4;border:2px solid #86c9a4;border-radius:10px;min-height:320px}
