@@ -28,7 +28,22 @@ driverForm?.addEventListener("submit",async e=>{e.preventDefault();const s=$("#f
 const loadForm=$("#load-form");
 loadForm?.addEventListener("submit",async e=>{e.preventDefault();const s=$("#form-status");try{await saveForm(loadForm,"availableLoads");loadForm.reset();status(s,"Load posted for admin review.","success");}catch(err){status(s,err.message,"error");}});
 const adminLogin=$("#admin-login");
-if(adminLogin){if(!configured)status($("#login-status"),configWarning(),"error");adminLogin.addEventListener("submit",async e=>{e.preventDefault();try{if(!configured)throw new Error(configWarning());await signInWithEmailAndPassword(auth,clean($("#email").value),$("#password").value);}catch(err){status($("#login-status"),err.message,"error");}});onAuthStateChanged(auth,user=>{if(user&&user.email?.toLowerCase()===ADMIN_EMAIL.toLowerCase()){ $("#login-panel").classList.add("hidden");$("#dashboard").classList.remove("hidden");loadAdmin();}else if(user){signOut(auth);status($("#login-status"),"This account is not authorised as the website administrator.","error");}});}
+if(adminLogin){if(!configured)status($("#login-status"),configWarning(),"error");adminLogin.addEventListener("submit",async e=>{e.preventDefault();try{if(!configured)throw new Error(configWarning());await signInWithEmailAndPassword(auth,clean($("#email").value),$("#password").value);}catch(err){status($("#login-status"),err.message,"error");}});
+ const passwordInput=$("#password"), eye=$("#toggle-password");
+ eye?.addEventListener("click",()=>{const show=passwordInput.type==="password";passwordInput.type=show?"text":"password";eye.textContent=show?"◎":"◉";eye.setAttribute("aria-label",show?"Hide password":"Show password");eye.setAttribute("aria-pressed",String(show));eye.title=show?"Hide password":"Show password";});
+ const account=$("#admin-account"), accountTrigger=$("#admin-account-trigger"), accountMenu=$("#admin-account-menu");
+ const closeAccount=()=>{account?.classList.remove("open");accountTrigger?.setAttribute("aria-expanded","false");};
+ accountTrigger?.addEventListener("click",()=>{const open=!account.classList.contains("open");account.classList.toggle("open",open);accountTrigger.setAttribute("aria-expanded",String(open));});
+ document.addEventListener("click",e=>{if(account&&!account.contains(e.target))closeAccount();});
+ $("#logout")?.addEventListener("click",async()=>{const b=$("#logout");b.disabled=true;b.textContent="Signing out…";try{await signOut(auth);closeAccount();}catch(err){status($("#login-status"),"Sign out failed: "+err.message,"error");b.disabled=false;b.textContent="↪ Sign out";}});
+ onAuthStateChanged(auth,user=>{if(user&&user.email?.toLowerCase()===ADMIN_EMAIL.toLowerCase()){
+ $("#login-panel").classList.add("hidden");$("#dashboard").classList.remove("hidden");
+ const email=user.email||ADMIN_EMAIL;$("#admin-email").textContent=email;$("#admin-menu-email").textContent=email;loadAdmin();
+ }else{
+ $("#dashboard").classList.add("hidden");$("#login-panel").classList.remove("hidden");closeAccount();
+ if(user){signOut(auth).catch(err=>status($("#login-status"),err.message,"error"));status($("#login-status"),"This account is not authorised as the website administrator.","error");}
+ }});
+}
 async function loadAdmin(){
  const tabs=["customerEnquiries","tankerRequirements","ownerApplications","driverApplications","availableLoads"];
  const labels={customerEnquiries:"Customer Enquiries",tankerRequirements:"Tanker Required",ownerApplications:"Tanker Owners",driverApplications:"Driver Applications",availableLoads:"Load Available"};
@@ -57,5 +72,5 @@ async function loadAdmin(){
  $('#modal-save').addEventListener('click',async()=>{if(!activeRecord)return;const b=$('#modal-save');b.disabled=true;try{await updateDoc(doc(db,activeRecord.collection,activeRecord.id),{status:modalStatus.value});status(modalMessage,'Status updated successfully.','success');await render();setTimeout(closeModal,450);}catch(e){status(modalMessage,e.message,'error');}finally{b.disabled=false;}});
  $('#modal-delete').addEventListener('click',async()=>{if(!activeRecord)return;if(!confirm('Permanently delete this submission? This cannot be undone.'))return;const b=$('#modal-delete');b.disabled=true;try{await deleteDoc(doc(db,activeRecord.collection,activeRecord.id));await render();closeModal();}catch(e){status(modalMessage,e.message,'error');}finally{b.disabled=false;}});
  $$('[data-tab]').forEach(b=>b.addEventListener('click',()=>{$$('[data-tab]').forEach(x=>x.classList.remove('active'));b.classList.add('active');current=b.dataset.tab;$('#current-title').textContent=labels[current];render();}));
- $('#current-title').textContent=labels[current];$('#logout').addEventListener('click',()=>signOut(auth));render();
+ $('#current-title').textContent=labels[current];render();
 }
