@@ -40,7 +40,7 @@ Because ES modules and Firebase CDN imports are used, run through a local web se
 Then open `http://localhost:8000`.
 
 ## Domain / deployment
-Keep the existing Vercel project and replace its website files with these files. Make sure `website BG.png` stays in the same root folder.
+Keep the existing Vercel project and replace its website files with these files. Make sure `hero-bg.jpg` and `hero-bg-mobile.jpg` stay in the same root folder (the old 2.8 MB `website BG.png` is no longer needed and was removed).
 
 
 ## Public Load Board workflow
