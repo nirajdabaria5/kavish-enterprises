@@ -1,0 +1,20 @@
+rules_version = '2';
+service firebase.storage {
+  match /b/{bucket}/o {
+    function isAdmin() {
+      return request.auth != null
+        && request.auth.token.email == "kavishenterprises812@gmail.com";
+    }
+    match /driver-applications/{fileName} {
+      // Public applicant upload only. Admin-only reads. Limit file type and size.
+      allow create: if request.auth == null
+        && request.resource.size < 8 * 1024 * 1024
+        && request.resource.contentType.matches('image/(jpeg|png)|application/pdf');
+      allow read: if isAdmin();
+      allow update, delete: if isAdmin();
+    }
+    match /{allPaths=**} {
+      allow read, write: if false;
+    }
+  }
+}
