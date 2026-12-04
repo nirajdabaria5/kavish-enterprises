@@ -55,7 +55,7 @@ async function loadAdmin(){
  const tabs=["requestTanker","quoteRequests","availableLoads","loadEnquiries","ownerApplications","driverApplications","tankerRequirements"];
  const labels={requestTanker:"Request a Tanker",quoteRequests:"Get a Quote",tankerRequirements:"Legacy Tanker Requirements",ownerApplications:"Tanker Owners",driverApplications:"Driver Applications",availableLoads:"Load Available",loadEnquiries:"Load Enquiries"};
  const collectionForTab=tab=>(tab==="requestTanker"||tab==="quoteRequests")?"customerEnquiries":tab;
- const statusOptions=["New","Under Review","Contacted","Converted","Rejected","Shortlisted","Interview / Verification","Selected","Flashed to Market","Tanker Found","Negotiation","Confirmed","Not Proceeding","Published","Closed"];
+ const statusOptions=["New","Under Review","Contacted","Selected","Rejected"];
  let current=tabs[0], activeRecord=null;
  const panel=$("#admin-data"), modal=$("#record-modal"), modalContent=$("#modal-content"), modalStatus=$("#modal-status"), modalMessage=$("#modal-message");
  const esc=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -76,26 +76,30 @@ async function loadAdmin(){
   modalContent.innerHTML='<div class="record-detail-grid">'+entries.map(([k,v])=>{if(k==='documents'&&v&&typeof v==='object')return `<div class="record-detail"><b>Documents</b><span>${Object.entries(v).map(([dk,path])=>`<button class="btn small outline" type="button" data-modal-doc="${esc(path)}">${esc(nice(dk))}</button>`).join(' ')}</span></div>`;return `<div class="record-detail"><b>${esc(nice(k))}</b><span>${esc(display(v))}</span></div>`;}).join('')+'</div>';
   modalStatus.innerHTML=statusOptions.map(v=>`<option value="${esc(v)}" ${x.status===v?'selected':''}>${esc(v)}</option>`).join('');status(modalMessage,"");
   const isLoad=current==='availableLoads';
-  $('#publish-load').hidden=!isLoad;
+  $('#generic-status-wrap').hidden=isLoad;$('#modal-save').hidden=isLoad;
+  $('#select-load').hidden=!isLoad || x.publicStatus==='Published';$('#reject-load').hidden=!isLoad || x.publicStatus==='Published';
+  $('#publish-load').hidden=!isLoad || x.publicStatus==='Published';
   $('#close-load').hidden=!isLoad || x.publicStatus!=='Published';
   if(isLoad){
    const pricing=x.marketPricing||{};
    const sourceRate=pricing.sourceRate??x.freight??'';
-   const sourceUnit=pricing.sourceRateUnit??x.freight_unit??'per MT';
-   const cut=pricing.commissionCut??'';
+   const sourceUnit=pricing.sourceRateUnit??x.freight_unit??(x.quantity_unit==='KL'?'per KL':'per MT');
+   const cut=pricing.commissionCut??'0';
    const marketRate=pricing.marketRate??(sourceRate!==''?Math.max(0,Number(sourceRate)-Number(cut||0)):'');
-   modalContent.insertAdjacentHTML('beforeend',`<section class="internal-commercial"><h3>Market Posting Rate</h3><p>Original party rate and commission stay private. Only the market rate is shown on the website. Other original load details are already saved in this submission.</p><div class="fields"><div class="field"><label>Rate received from party (₹)</label><input name="source_rate" type="number" min="0" step="0.01" value="${esc(sourceRate)}"></div><div class="field"><label>Source rate unit</label><select name="source_rate_unit"><option value="per MT" ${sourceUnit==='per MT'?'selected':''}>Per MT</option><option value="per KL" ${sourceUnit==='per KL'?'selected':''}>Per KL</option></select></div><div class="field"><label>Kavish commission cut per MT / KL (₹)</label><input name="market_cut_per_unit" type="number" min="0" step="0.01" value="${esc(cut)}"></div><div class="field"><label>Rate to post in market (₹)</label><input name="market_rate" type="number" min="0" step="0.01" value="${esc(marketRate)}"></div><div class="field"><label>Market rate unit</label><select name="market_rate_unit"><option value="per MT" ${((pricing.marketRateUnit||sourceUnit)==='per MT')?'selected':''}>Per MT</option><option value="per KL" ${((pricing.marketRateUnit||sourceUnit)==='per KL')?'selected':''}>Per KL</option></select></div></div><p id="market-rate-calculation" class="status"></p></section>`);
-   const sourceRateEl=$('[name="source_rate"]',modalContent),cutEl=$('[name="market_cut_per_unit"]',modalContent),marketRateEl=$('[name="market_rate"]',modalContent),unitEl=$('[name="source_rate_unit"]',modalContent),marketUnitEl=$('[name="market_rate_unit"]',modalContent),qty=Number(x.quantity||0),calc=$('#market-rate-calculation',modalContent);
-   const updateMarketRate=()=>{const source=Number(sourceRateEl.value||0),commission=Number(cutEl.value||0);if(sourceRateEl.value!==''){marketRateEl.value=Math.max(0,source-commission).toFixed(2).replace(/\.00$/,'');marketUnitEl.value=unitEl.value;}const unit=marketUnitEl.value||unitEl.value;calc.textContent=cutEl.value!==''?`Market rate: ₹${marketRateEl.value||'—'} ${unit} | Expected Kavish commission: ₹${(commission*qty).toFixed(2)} on ${qty||'—'} ${x.quantity_unit||''}`:'Enter commission cut to calculate market rate.';};
-   sourceRateEl.addEventListener('input',updateMarketRate);cutEl.addEventListener('input',updateMarketRate);unitEl.addEventListener('change',updateMarketRate);updateMarketRate();
-   $('#publish-load').textContent=x.publicStatus==='Published'?'Update Market Listing':'Approve & Publish on Website';
+   modalContent.insertAdjacentHTML('beforeend',`<section class="internal-commercial"><h3>Market Posting Rate</h3><p>Enter the rate received from the party and Kavish cut. Market rate is calculated automatically. Only the market rate and basic load details will be published.</p><div class="fields"><div class="field"><label>Rate received from party (₹)</label><input name="source_rate" type="number" min="0" step="0.01" value="${esc(sourceRate)}"></div><div class="field"><label>Source rate unit</label><select name="source_rate_unit"><option value="per MT" ${sourceUnit==='per MT'?'selected':''}>Per MT</option><option value="per KL" ${sourceUnit==='per KL'?'selected':''}>Per KL</option></select></div><div class="field"><label>Kavish commission cut per MT / KL (₹)</label><input name="market_cut_per_unit" type="number" min="0" step="0.01" value="${esc(cut)}"></div><div class="field"><label>Rate to post in market (₹)</label><input name="market_rate" type="number" min="0" step="0.01" value="${esc(marketRate)}"></div><div class="field"><label>Market rate unit</label><select name="market_rate_unit"><option value="per MT" ${((pricing.marketRateUnit||sourceUnit)==='per MT')?'selected':''}>Per MT</option><option value="per KL" ${((pricing.marketRateUnit||sourceUnit)==='per KL')?'selected':''}>Per KL</option></select></div></div><p id="market-rate-calculation" class="status"></p><div class="commission-summary"><b>Commission summary</b><span id="commission-summary-value">—</span></div></section>`);
+   const sourceRateEl=$('[name="source_rate"]',modalContent),cutEl=$('[name="market_cut_per_unit"]',modalContent),marketRateEl=$('[name="market_rate"]',modalContent),unitEl=$('[name="source_rate_unit"]',modalContent),marketUnitEl=$('[name="market_rate_unit"]',modalContent),qty=Number(x.quantity||0),calc=$('#market-rate-calculation',modalContent),commissionSummary=$('#commission-summary-value',modalContent);
+   const updateMarketRate=()=>{const source=Number(sourceRateEl.value||0),commission=Number(cutEl.value||0);if(sourceRateEl.value!==''){marketRateEl.value=Math.max(0,source-commission).toFixed(2).replace(/\.00$/,'');marketUnitEl.value=unitEl.value;}const unit=marketUnitEl.value||unitEl.value;const total=(commission*qty);calc.textContent=`Market rate: ₹${marketRateEl.value||'—'} ${unit} | Commission: ₹${commission} per ${unit.replace('per ','')} × ${qty||'—'} ${x.quantity_unit||''}`;commissionSummary.textContent=`₹${commission} per ${unit.replace('per ','')} × ${qty||0} ${x.quantity_unit||''} = ₹${total.toLocaleString('en-IN',{maximumFractionDigits:2})} expected commission`;};
+   sourceRateEl.addEventListener('input',updateMarketRate);cutEl.addEventListener('input',updateMarketRate);unitEl.addEventListener('change',updateMarketRate);marketRateEl.addEventListener('input',()=>{const unit=marketUnitEl.value||unitEl.value;calc.textContent=`Market rate: ₹${marketRateEl.value||'—'} ${unit}`;});updateMarketRate();
   }
   modal.classList.remove('hidden');
   $$('[data-modal-doc]',modalContent).forEach(b=>b.addEventListener('click',async()=>{try{const url=await getDownloadURL(ref(storage,b.dataset.modalDoc));window.open(url,'_blank','noopener');}catch(e){status(modalMessage,'Unable to open document: '+e.message,'error');}}));
  }catch(e){alert('Unable to open submission: '+e.message);}}
  function closeModal(){modal.classList.add('hidden');activeRecord=null;}
  $$('[data-close-modal]',modal).forEach(b=>b.addEventListener('click',closeModal));document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!modal.classList.contains('hidden'))closeModal();});
- $('#modal-save').addEventListener('click',async()=>{if(!activeRecord)return;const b=$('#modal-save');b.disabled=true;try{await updateDoc(doc(db,activeRecord.collection,activeRecord.id),{status:modalStatus.value});status(modalMessage,'Status updated successfully.','success');await render();activeRecord.data.status=modalStatus.value;}catch(e){status(modalMessage,e.message,'error');}finally{b.disabled=false;}});
+ $('#modal-save').addEventListener('click',async()=>{if(!activeRecord||activeRecord.collection==='availableLoads')return;const b=$('#modal-save');b.disabled=true;try{await updateDoc(doc(db,activeRecord.collection,activeRecord.id),{status:modalStatus.value});status(modalMessage,'Status updated successfully.','success');await render();activeRecord.data.status=modalStatus.value;}catch(e){status(modalMessage,e.message,'error');}finally{b.disabled=false;}});
+ async function setLoadDecision(nextStatus){if(!activeRecord||activeRecord.collection!=='availableLoads')return;const button=nextStatus==='Selected'?$('#select-load'):$('#reject-load');button.disabled=true;try{await updateDoc(doc(db,'availableLoads',activeRecord.id),{status:nextStatus,publicStatus:nextStatus});activeRecord.data.status=nextStatus;activeRecord.data.publicStatus=nextStatus;status(modalMessage,`Load marked ${nextStatus}. It is not public yet.`, 'success');$('#select-load').hidden=nextStatus==='Selected';$('#reject-load').hidden=nextStatus==='Rejected';await render();}catch(e){status(modalMessage,'Could not update load: '+(e.code?e.code+' — ':'')+e.message,'error');}finally{button.disabled=false;}}
+ $('#select-load').addEventListener('click',()=>setLoadDecision('Selected'));
+ $('#reject-load').addEventListener('click',()=>setLoadDecision('Rejected'));
  $('#publish-load').addEventListener('click',async()=>{
   if(!activeRecord||activeRecord.collection!=='availableLoads')return;
   const b=$('#publish-load');b.disabled=true;const oldLabel=b.textContent;b.textContent='Publishing…';
@@ -109,12 +113,14 @@ async function loadAdmin(){
    const marketRate=marketRateRaw===''?null:Number(marketRateRaw);
    const sourceUnit=$('[name="source_rate_unit"]',modalContent)?.value||x.freight_unit||'';
    const marketUnit=$('[name="market_rate_unit"]',modalContent)?.value||sourceUnit;
-   if(sourceRate!==null&&(!Number.isFinite(sourceRate)||sourceRate<0))throw new Error('Enter a valid rate received from the party.');
+   if(sourceRate===null||!Number.isFinite(sourceRate)||sourceRate<0)throw new Error('Enter the freight rate received from the party.');
    if(!Number.isFinite(cut)||cut<0)throw new Error('Enter a valid Kavish commission cut.');
    if(sourceRate!==null&&cut>sourceRate)throw new Error('Commission cut cannot be higher than the party rate.');
    if(marketRate!==null&&(!Number.isFinite(marketRate)||marketRate<0))throw new Error('Enter a valid market posting rate.');
    const calculatedRate=sourceRate===null?marketRate:Math.max(0,sourceRate-cut);
    const finalMarketRate=marketRate===null?calculatedRate:marketRate;
+   if(finalMarketRate===null||!Number.isFinite(finalMarketRate))throw new Error('Market posting rate could not be calculated. Check party rate and commission cut.');
+   if(sourceUnit!==marketUnit)throw new Error('Party rate unit and market rate unit must match.');
    const publicData={material:x.material||'',loading_location:x.loading_location||'',unloading_location:x.unloading_location||'',quantity:x.quantity||'',quantity_unit:x.quantity_unit||'',loading_date:x.loading_date||'',vehicle_requirement:x.vehicle_requirement||'',market_rate:finalMarketRate===null?'':String(finalMarketRate),market_rate_unit:marketUnit,publicStatus:'Published',publishedAt:serverTimestamp()};
    const marketPricing={sourceRate:sourceRate===null?'':String(sourceRate),sourceRateUnit:sourceUnit,commissionCut:String(cut),marketRate:finalMarketRate===null?'':String(finalMarketRate),marketRateUnit:marketUnit};
    const batch=writeBatch(db);
@@ -122,9 +128,9 @@ async function loadAdmin(){
    batch.set(doc(db,'publicLoads',activeRecord.id),publicData);
    await batch.commit();
    activeRecord.data.marketPricing=marketPricing;activeRecord.data.publicStatus='Published';activeRecord.data.status='Published';modalStatus.value='Published';
-   status(modalMessage,'Load approved and published successfully. Public listing shows only basic details and market rate.','success');
-   $('#close-load').hidden=false;b.textContent='Update Market Listing';await render();
-  }catch(e){status(modalMessage,'Could not publish load: '+(e.code?e.code+' — ':'')+e.message,'error');}
+   status(modalMessage,'Load is now LIVE on the website. Only basic details and market rate are public.','success');
+   $('#close-load').hidden=false;$('#select-load').hidden=true;$('#reject-load').hidden=true;b.textContent='Published on Website';await render();
+  }catch(e){const hint=e.code==='permission-denied'?' Publish permission denied: open Firebase Console → Firestore Database → Rules and publish the included firestore.rules file.':'';status(modalMessage,'Could not publish load: '+(e.code?e.code+' — ':'')+e.message+hint,'error');}
   finally{b.disabled=false;if(b.textContent==='Publishing…')b.textContent=oldLabel;}
  });
  $('#close-load').addEventListener('click',async()=>{
