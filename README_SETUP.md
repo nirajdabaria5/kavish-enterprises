@@ -41,3 +41,12 @@ Then open `http://localhost:8000`.
 
 ## Domain / deployment
 Keep the existing Vercel project and replace its website files with these files. Make sure `website BG.png` stays in the same root folder.
+
+
+## Public Load Board workflow
+- Public submissions are saved privately in `availableLoads` and are not visible on the website until an administrator approves them.
+- In Admin → Load Available → View Details, use **Approve & Publish on Website**. This creates a separate sanitized `publicLoads` record containing only material, loading/unloading locations, quantity/unit, loading date and vehicle requirement. Party identity, mobile, submitted freight and private notes are never copied to the public collection.
+- Visitors see published loads on `loads.html`. Enquiries are saved in the private `loadEnquiries` collection and visible in the Admin tab.
+- When a tanker is arranged/deal is done, use **Close Load & Remove from Website**. The public listing is deleted, while the original `availableLoads` record and its internal commercial data remain in the admin database.
+- Admin can save source party/rate/advance/balance, customer party/sale rate/advance/balance, loading details, tanker/driver/LR/final quantity and commission under **Private Commercial & Loading Record**.
+- Publish and close actions require the Firestore rules in the included `firestore.rules`. Copy those rules into Firebase Console → Firestore Database → Rules and Publish. Public users can read only the sanitized `publicLoads` collection; `availableLoads` remains admin-only.

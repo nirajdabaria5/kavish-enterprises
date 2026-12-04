@@ -1,7 +1,7 @@
 
 import { initializeApp } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-app.js";
 import { getAuth, signInWithEmailAndPassword, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-auth.js";
-import { getFirestore, collection, addDoc, getDocs, updateDoc, deleteDoc, doc, serverTimestamp, query, orderBy } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-firestore.js";
+import { getFirestore, collection, addDoc, getDocs, updateDoc, deleteDoc, doc, serverTimestamp, query, orderBy, setDoc } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-firestore.js";
 import { getStorage, ref, uploadBytes, getDownloadURL } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-storage.js";
 import { firebaseConfig, ADMIN_EMAIL } from "./firebase-config.js";
 
@@ -30,6 +30,10 @@ const driverForm=$("#driver-form");
 driverForm?.addEventListener("submit",async e=>{e.preventDefault();const s=$("#form-status");const b=$('button[type="submit"]',driverForm);b.disabled=true;status(s,"Uploading documents and submitting…");try{if(!configured)throw new Error(configWarning());const fd=new FormData(driverForm);const docs={};for(const key of ["aadhaar_front","aadhaar_back","dl_front","dl_back","pan_card","other_document"]){const f=fd.get(key);if(f&&f.size){docs[key]=await uploadFile(f,`driver-applications/${Date.now()}_${key}_${f.name.replace(/[^a-zA-Z0-9._-]/g,"_")}`);}}const data=Object.fromEntries(fd.entries());for(const k of Object.keys(data)){if(data[k] instanceof File)delete data[k];else data[k]=clean(data[k]);}await addDoc(collection(db,"driverApplications"),{...data,documents:docs,status:"New",createdAt:serverTimestamp(),consent:true});driverForm.reset();status(s,"Application submitted successfully. Thank you for applying.","success");}catch(err){status(s,err.message,"error");}finally{b.disabled=false;}});
 const loadForm=$("#load-form");
 loadForm?.addEventListener("submit",async e=>{e.preventDefault();const s=$("#form-status");try{await saveForm(loadForm,"availableLoads");loadForm.reset();status(s,"Load posted for admin review.","success");}catch(err){status(s,err.message,"error");}});
+const publicLoadBoard=$("#public-load-board");
+if(publicLoadBoard){(async()=>{try{if(!configured)throw new Error(configWarning());const snap=await getDocs(query(collection(db,"publicLoads"),orderBy("publishedAt","desc")));if(!snap.size){publicLoadBoard.innerHTML='<div class="admin-empty">No live loads at the moment. Please check again later.</div>';return;}publicLoadBoard.innerHTML=snap.docs.map(d=>{const x=d.data();const safe=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));const qty=[x.quantity,x.quantity_unit].filter(Boolean).join(" ");const marketRate=x.market_rate!==undefined&&x.market_rate!==""?`₹${safe(x.market_rate)} ${safe(x.market_rate_unit||"")}`:"Rate on enquiry";return `<article class="public-load-card"><span class="kicker">Live Load Requirement</span><h3>${safe(x.material||"Material details on enquiry")}</h3><div class="public-load-grid"><div><small>Loading</small><b>${safe(x.loading_location||"To be confirmed")}</b></div><div><small>Unloading</small><b>${safe(x.unloading_location||"To be confirmed")}</b></div><div><small>Quantity</small><b>${safe(qty||"On enquiry")}</b></div><div><small>Market Freight</small><b>${marketRate}</b></div><div><small>Loading Date</small><b>${safe(x.loading_date||"To be confirmed")}</b></div><div><small>Vehicle</small><b>${safe(x.vehicle_requirement||"As per requirement")}</b></div></div><button class="btn blue small" type="button" data-enquire-load="${safe(d.id)}" data-material="${safe(x.material||"")}" data-route="${safe((x.loading_location||"")+" to "+(x.unloading_location||""))}">Enquire to Kavish Enterprises</button></article>`;}).join("");$$('[data-enquire-load]',publicLoadBoard).forEach(b=>b.addEventListener('click',()=>{const form=$("#load-enquiry-form");if(!form)return;form.elements.load_id.value=b.dataset.enquireLoad;form.elements.load_summary.value=(b.dataset.material+" | "+b.dataset.route).trim();form.scrollIntoView({behavior:"smooth",block:"center"});}));}catch(e){publicLoadBoard.innerHTML=`<p class="status error">${String(e.message).replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]))}</p>`;}})();}
+const loadEnquiryForm=$("#load-enquiry-form");
+loadEnquiryForm?.addEventListener("submit",async e=>{e.preventDefault();const s=$("#enquiry-status");const b=$("button[type=submit]",loadEnquiryForm);b.disabled=true;status(s,"Sending enquiry…");try{await saveForm(loadEnquiryForm,"loadEnquiries");loadEnquiryForm.reset();status(s,"Thank you. Your enquiry has been sent to Kavish Enterprises.","success");}catch(err){status(s,err.message,"error");}finally{b.disabled=false;}});
 const adminLogin=$("#admin-login");
 if(adminLogin){if(!configured)status($("#login-status"),configWarning(),"error");adminLogin.addEventListener("submit",async e=>{e.preventDefault();try{if(!configured)throw new Error(configWarning());await signInWithEmailAndPassword(auth,clean($("#email").value),$("#password").value);}catch(err){status($("#login-status"),err.message,"error");}});
  const passwordInput=$("#password"), eye=$("#toggle-password");
@@ -48,9 +52,9 @@ if(adminLogin){if(!configured)status($("#login-status"),configWarning(),"error")
  }});
 }
 async function loadAdmin(){
- const tabs=["customerEnquiries","tankerRequirements","ownerApplications","driverApplications","availableLoads"];
- const labels={customerEnquiries:"Customer Enquiries",tankerRequirements:"Tanker Required",ownerApplications:"Tanker Owners",driverApplications:"Driver Applications",availableLoads:"Load Available"};
- const statusOptions=["New","Under Review","Contacted","Converted","Rejected","Shortlisted","Interview / Verification","Selected"];
+ const tabs=["customerEnquiries","tankerRequirements","ownerApplications","driverApplications","availableLoads","loadEnquiries"];
+ const labels={customerEnquiries:"Customer Enquiries",tankerRequirements:"Tanker Required",ownerApplications:"Tanker Owners",driverApplications:"Driver Applications",availableLoads:"Load Available",loadEnquiries:"Load Enquiries"};
+ const statusOptions=["New","Under Review","Contacted","Converted","Rejected","Shortlisted","Interview / Verification","Selected","Flashed to Market","Tanker Found","Negotiation","Confirmed","Not Proceeding","Published","Closed"];
  let current=tabs[0], activeRecord=null;
  const panel=$("#admin-data"), modal=$("#record-modal"), modalContent=$("#modal-content"), modalStatus=$("#modal-status"), modalMessage=$("#modal-message");
  const esc=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -60,7 +64,7 @@ async function loadAdmin(){
   const snap=await getDocs(query(collection(db,current),orderBy("createdAt","desc")));
   if(!snap.size){panel.innerHTML='<div class="admin-empty">No submissions in this section yet.</div>';return;}
   let html='<div class="admin-record-list">';
-  snap.forEach(d=>{const x=d.data();const name=x.name||x.full_name||x.company_name||x.contact_person||x.email||"New submission";const phone=x.phone||x.mobile||x.contact_number||"Mobile not provided";const date=x.createdAt?.toDate?.().toLocaleDateString("en-IN")||"Date unavailable";html+=`<article class="admin-record-card"><div class="admin-record-top"><span class="record-status">Status: ${esc(x.status||"New")}</span><small>${esc(date)}</small></div><h3>${esc(name)}</h3><div class="admin-record-meta"><span>${esc(phone)}</span><span>${esc(x.email||x.from_location||x.loading_location||"")}</span></div><button class="btn small blue" type="button" data-open-record="${esc(d.id)}">View Details</button></article>`;});
+  snap.forEach(d=>{const x=d.data();const name=x.name||x.full_name||x.company_name||x.contact_person||x.email||"New submission";const phone=x.phone||x.mobile||x.contact_number||"Mobile not provided";const date=x.createdAt?.toDate?.().toLocaleDateString("en-IN")||"Date unavailable";html+=`<article class="admin-record-card"><div class="admin-record-top"><span class="record-status">${esc(x.publicStatus||x.status||"New")}</span><small>${esc(date)}</small></div><h3>${esc(name)}</h3><div class="admin-record-meta"><span>${esc(phone)}</span><span>${esc(x.email||x.from_location||x.loading_location||"")}</span></div><button class="btn small blue" type="button" data-open-record="${esc(d.id)}">View Details</button></article>`;});
   html+='</div>';panel.innerHTML=html;
   $$('[data-open-record]',panel).forEach(b=>b.addEventListener('click',()=>openRecord(b.dataset.openRecord)));
  }catch(e){panel.innerHTML=`<p class="status error">${esc(e.message)}</p>`;}}
@@ -68,45 +72,42 @@ async function loadAdmin(){
   const entries=Object.entries(x).filter(([k,v])=>!['createdAt','status','consent'].includes(k)&&v!==undefined);
   modalContent.innerHTML='<div class="record-detail-grid">'+entries.map(([k,v])=>{if(k==='documents'&&v&&typeof v==='object')return `<div class="record-detail"><b>Documents</b><span>${Object.entries(v).map(([dk,path])=>`<button class="btn small outline" type="button" data-modal-doc="${esc(path)}">${esc(nice(dk))}</button>`).join(' ')}</span></div>`;return `<div class="record-detail"><b>${esc(nice(k))}</b><span>${esc(display(v))}</span></div>`;}).join('')+'</div>';
   modalStatus.innerHTML=statusOptions.map(v=>`<option value="${esc(v)}" ${x.status===v?'selected':''}>${esc(v)}</option>`).join('');status(modalMessage,"");
-  const selectLoadButton=$('#select-load-whatsapp');
-  selectLoadButton.hidden=current!=='availableLoads';
+  const isLoad=current==='availableLoads';
+  $('#publish-load').hidden=!isLoad;
+  $('#close-load').hidden=!isLoad || x.publicStatus!=='Published';
+  $('#save-commercial').hidden=!isLoad;
+  if(isLoad){const c={source_party:x.company_name||'',source_party_contact:x.mobile||'',source_rate:x.freight||'',source_rate_unit:x.freight_unit||'',...(x.commercial||{})};const fields=[['source_party','Party received load from'],['source_party_contact','Source party contact'],['source_rate','Rate received from party (₹/MT or ₹/KL)'],['source_rate_unit','Source rate unit (per MT / per KL)'],['market_cut_per_unit','Kavish commission cut per MT / KL (₹)'],['market_rate','Rate to post in market (₹)'],['market_rate_unit','Market rate unit (per MT / per KL)'],['source_total_freight','Total freight value received'],['source_advance','Advance received'],['source_balance','Balance receivable'],['loading_address','Full loading address'],['unloading_address','Full unloading address'],['loading_contact','Loading contact / person'],['unloading_contact','Unloading contact / person'],['loading_instructions','Loading instructions / date details'],['expected_unloading_date','Expected unloading date'],['material_internal','Material / grade / specification'],['customer_party','Party given load to'],['customer_contact','Customer party contact'],['sale_rate','Rate given to customer'],['sale_rate_unit','Sale rate unit (per MT / per KL)'],['sale_total_freight','Total freight value billed to customer'],['sale_advance','Advance paid / received from customer'],['sale_balance','Balance payable / receivable'],['tanker_number','Allotted tanker number'],['driver_name','Driver name'],['driver_mobile','Driver mobile number'],['lr_number','LR / document number'],['invoice_number','Invoice / delivery challan number'],['final_quantity','Final loaded quantity'],['shortage_quantity','Shortage / excess quantity'],['commission','Kavish commission'],['commission_received','Commission received status / amount'],['internal_notes','Internal notes']];
+   modalContent.insertAdjacentHTML('beforeend',`<section class="internal-commercial"><h3>Private Commercial & Loading Record</h3><p>Only visible to admin. Source rate and commission cut stay private. Only the calculated market rate is published.</p><div class="fields">${fields.map(([k,label])=>{const numeric=['source_rate','market_cut_per_unit','market_rate'].includes(k);let value=c[k]||'';if(k==='market_rate'&&!value&&c.source_rate!=='')value=c.source_rate;if(k==='market_rate_unit'&&!value)value=c.source_rate_unit||'per MT';if(k==='source_rate_unit'||k==='market_rate_unit')return `<div class="field"><label>${esc(label)}</label><select name="${k}"><option value="per MT" ${value==='per MT'?'selected':''}>Per MT</option><option value="per KL" ${value==='per KL'?'selected':''}>Per KL</option></select></div>`;return `<div class="field"><label>${esc(label)}</label><input name="${k}" value="${esc(value)}" ${numeric?'type="number" min="0" step="0.01"':''}></div>`;}).join('')}</div><p id="market-rate-calculation" class="status"></p><datalist id="rate-units"><option value="per MT"><option value="per KL"></datalist></section>`);
+   const sourceRateEl=$('[name="source_rate"]',modalContent),cutEl=$('[name="market_cut_per_unit"]',modalContent),marketRateEl=$('[name="market_rate"]',modalContent),qtyEl=Number(x.quantity||0),calc=$('#market-rate-calculation',modalContent);
+   const updateMarketRate=()=>{const source=Number(sourceRateEl.value||0),cut=Number(cutEl.value||0);if(sourceRateEl.value!==''&&cutEl.value!==''){marketRateEl.value=Math.max(0,source-cut).toFixed(2).replace(/\.00$/,'');}const unit=$('[name="market_rate_unit"]',modalContent).value||'per unit';calc.textContent=cutEl.value!==''?`Market rate: ₹${marketRateEl.value||'—'} ${unit} | Expected Kavish cut: ₹${(cut*qtyEl).toFixed(2)} (based on ${qtyEl||'—'} ${x.quantity_unit||''})`:'Enter commission cut to calculate market posting rate.';};
+   sourceRateEl.addEventListener('input',updateMarketRate);cutEl.addEventListener('input',updateMarketRate);updateMarketRate();
+  }
   modal.classList.remove('hidden');
   $$('[data-modal-doc]',modalContent).forEach(b=>b.addEventListener('click',async()=>{try{const url=await getDownloadURL(ref(storage,b.dataset.modalDoc));window.open(url,'_blank','noopener');}catch(e){status(modalMessage,'Unable to open document: '+e.message,'error');}}));
  }catch(e){alert('Unable to open submission: '+e.message);}}
  function closeModal(){modal.classList.add('hidden');activeRecord=null;}
  $$('[data-close-modal]',modal).forEach(b=>b.addEventListener('click',closeModal));document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!modal.classList.contains('hidden'))closeModal();});
  $('#modal-save').addEventListener('click',async()=>{if(!activeRecord)return;const b=$('#modal-save');b.disabled=true;try{await updateDoc(doc(db,activeRecord.collection,activeRecord.id),{status:modalStatus.value});status(modalMessage,'Status updated successfully.','success');await render();activeRecord.data.status=modalStatus.value;}catch(e){status(modalMessage,e.message,'error');}finally{b.disabled=false;}});
- $('#select-load-whatsapp').addEventListener('click',async()=>{
+ $('#publish-load').addEventListener('click',async()=>{
   if(!activeRecord||activeRecord.collection!=='availableLoads')return;
-  const x=activeRecord.data;
-  const rawPhone=String(x.mobile||x.phone||x.contact_number||'').replace(/\D/g,'');
-  const phone=rawPhone.length===10&&/^[6-9]/.test(rawPhone)?'91'+rawPhone:(rawPhone.length===12&&rawPhone.startsWith('91')&&/^91[6-9]/.test(rawPhone)?rawPhone:'');
-  if(!phone){status(modalMessage,'Valid 10-digit Indian mobile number is not available in this load post. Please verify the contact number.','error');return;}
-  const parts=[
-   'Hello '+(x.contact_person||x.company_name||'Transporter')+',',
-   '',
-   'Your posted load has been selected by Kavish Enterprises. Our team will contact you shortly to discuss freight and further details.',
-   '',
-   'Load Details:',
-   'Material: '+(x.material||'—'),
-   'Route: '+(x.loading_location||'—')+' to '+(x.unloading_location||'—'),
-   'Quantity: '+(x.quantity||'—')+' '+(x.quantity_unit||''),
-   x.freight?('Freight: '+x.freight+' '+(x.freight_unit||'')):null,
-   x.loading_date?('Loading Date: '+x.loading_date):null,
-   '',
-   'Regards,',
-   'Kavish Enterprises'
-  ].filter(v=>v!==null);
-  const waUrl='https://wa.me/'+phone+'?text='+encodeURIComponent(parts.join('\n'));
-  const waWindow=window.open('about:blank','_blank');
-  const b=$('#select-load-whatsapp');b.disabled=true;b.textContent='Updating…';
-  try{
-   await updateDoc(doc(db,activeRecord.collection,activeRecord.id),{status:'Selected'});
-   activeRecord.data.status='Selected';modalStatus.value='Selected';await render();
-   status(modalMessage,'Load marked as Selected. WhatsApp message is ready; review it and press Send in WhatsApp.','success');
-   if(waWindow)waWindow.location.href=waUrl;else status(modalMessage,'Load selected, but your browser blocked the WhatsApp pop-up. Allow pop-ups and click the button again to open WhatsApp.','error');
-  }catch(e){if(waWindow)waWindow.close();status(modalMessage,'Could not select this load: '+e.message,'error');}
-  finally{b.disabled=false;b.textContent='Select Load & Send WhatsApp';}
+  const b=$('#publish-load');b.disabled=true;
+  try{const x=activeRecord.data;const sourceRate=Number($('[name="source_rate"]',modalContent)?.value||0);const cut=Number($('[name="market_cut_per_unit"]',modalContent)?.value||0);const marketRateInput=$('[name="market_rate"]',modalContent);const marketRate=marketRateInput?.value!==''?Number(marketRateInput.value):(sourceRate-cut);const marketRateUnit=$('[name="market_rate_unit"]',modalContent)?.value||$('[name="source_rate_unit"]',modalContent)?.value||'';if(marketRateInput?.value!==''&&(!Number.isFinite(marketRate)||marketRate<0))throw new Error('Enter a valid market posting rate.');const publicData={material:x.material||'',loading_location:x.loading_location||'',unloading_location:x.unloading_location||'',quantity:x.quantity||'',quantity_unit:x.quantity_unit||'',loading_date:x.loading_date||'',vehicle_requirement:x.vehicle_requirement||'',market_rate:marketRateInput?.value!==''?String(marketRate):'',market_rate_unit:marketRateUnit,publicStatus:'Published',publishedAt:serverTimestamp()};const commercial={...(x.commercial||{}),source_rate:String(sourceRate||''),source_rate_unit:$('[name="source_rate_unit"]',modalContent)?.value||'',market_cut_per_unit:String(cut||''),market_rate:String(marketRateInput?.value!==''?marketRate:''),market_rate_unit:marketRateUnit};await updateDoc(doc(db,'availableLoads',activeRecord.id),{commercial,publicStatus:'Published',publishedAt:serverTimestamp(),status:'Published'});await setDoc(doc(db,'publicLoads',activeRecord.id),publicData);activeRecord.data.publicStatus='Published';activeRecord.data.status='Published';modalStatus.value='Published';status(modalMessage,'Load approved and published on the public website. Only basic details are public.','success');await render();}
+  catch(e){status(modalMessage,'Could not publish load: '+e.message,'error');}finally{b.disabled=false;}
+ });
+ $('#close-load').addEventListener('click',async()=>{
+  if(!activeRecord||activeRecord.collection!=='availableLoads')return;
+  if(!confirm('Close this load and remove it from the public website? The admin record will be retained.'))return;
+  const b=$('#close-load');b.disabled=true;
+  try{await deleteDoc(doc(db,'publicLoads',activeRecord.id));await updateDoc(doc(db,'availableLoads',activeRecord.id),{publicStatus:'Closed',closedAt:serverTimestamp(),status:'Closed'});activeRecord.data.publicStatus='Closed';activeRecord.data.status='Closed';modalStatus.value='Closed';status(modalMessage,'Load closed and removed from the public website. Admin record retained.','success');await render();}
+  catch(e){status(modalMessage,'Could not close load: '+e.message,'error');}finally{b.disabled=false;}
+ });
+ $('#save-commercial').addEventListener('click',async()=>{
+  if(!activeRecord||activeRecord.collection!=='availableLoads')return;
+  const b=$('#save-commercial');b.disabled=true;
+  const fields=['source_party','source_party_contact','source_rate','source_rate_unit','market_cut_per_unit','market_rate','market_rate_unit','source_total_freight','source_advance','source_balance','loading_address','unloading_address','loading_contact','unloading_contact','loading_instructions','expected_unloading_date','material_internal','customer_party','customer_contact','sale_rate','sale_rate_unit','sale_total_freight','sale_advance','sale_balance','tanker_number','driver_name','driver_mobile','lr_number','invoice_number','final_quantity','shortage_quantity','commission','commission_received','internal_notes'];
+  const payload={};for(const key of fields){const el=$(`[name="${key}"]`,modalContent);if(el)payload[key]=el.value.trim();}
+  try{await updateDoc(doc(db,'availableLoads',activeRecord.id),{commercial:payload,commercialUpdatedAt:serverTimestamp()});activeRecord.data.commercial=payload;status(modalMessage,'Internal commercial and loading details saved.','success');}
+  catch(e){status(modalMessage,'Could not save internal details: '+e.message,'error');}finally{b.disabled=false;}
  });
  $('#modal-delete').addEventListener('click',async()=>{if(!activeRecord)return;if(!confirm('Permanently delete this submission? This cannot be undone.'))return;const b=$('#modal-delete');b.disabled=true;try{await deleteDoc(doc(db,activeRecord.collection,activeRecord.id));await render();closeModal();}catch(e){status(modalMessage,e.message,'error');}finally{b.disabled=false;}});
  $$('[data-tab]').forEach(b=>b.addEventListener('click',()=>{$$('[data-tab]').forEach(x=>x.classList.remove('active'));b.classList.add('active');current=b.dataset.tab;$('#current-title').textContent=labels[current];render();}));
