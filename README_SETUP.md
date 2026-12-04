@@ -45,8 +45,15 @@ Keep the existing Vercel project and replace its website files with these files.
 
 ## Public Load Board workflow
 - Public submissions are saved privately in `availableLoads` and are not visible on the website until an administrator approves them.
-- In Admin → Load Available → View Details, use **Approve & Publish on Website**. This creates a separate sanitized `publicLoads` record containing only material, loading/unloading locations, quantity/unit, loading date and vehicle requirement. Party identity, mobile, submitted freight and private notes are never copied to the public collection.
+- In Admin → Load Available → View Details, use **Post Live on Website**. This creates a separate sanitized `publicLoads` record containing only material, loading/unloading locations, quantity/unit, loading date and vehicle requirement. Party identity, mobile, submitted freight and private notes are never copied to the public collection.
 - Visitors see published loads on `loads.html`. Enquiries are saved in the private `loadEnquiries` collection and visible in the Admin tab.
 - When a tanker is arranged/deal is done, use **Close Load & Remove from Website**. The public listing is deleted, while the original `availableLoads` record and its source details/rate history remain in the admin database.
 - The original party name/contact and submitted freight remain in the private `availableLoads` record. In the publish panel, admin enters the source rate and Kavish cut; the market rate is calculated and saved together with the publish action. There is no separate **Save Private Commercial Details** button. The source rate and cut remain private; only the market rate is copied to `publicLoads`.
 - Publish and close actions require the Firestore rules in the included `firestore.rules`. Copy those rules into Firebase Console → Firestore Database → Rules and Publish. Public users can read only the sanitized `publicLoads` collection; `availableLoads` remains admin-only.
+
+
+## v2 changes
+- Admin tabs: Request a Tanker, Get a Quote, Load Available, Load Enquiries only. Driver, Tanker Owner and Legacy Tanker features and pages were removed.
+- Load Available has **+ Add Own Load** (own loads, then Post Live) and quick commission buttons (₹100/200/300/500 or custom).
+- Deleting a load also removes it from the public site.
+- **Re-publish firestore.rules in Firebase Console** (admin can now create loads; removed collections are locked).
