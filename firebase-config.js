@@ -1,4 +1,4 @@
-// Kavish Enterprises Website – separate Firebase project (not Tanker Manager).
+// Kavish Enterprises Website Firebase project (separate from Tanker Manager).
 export const firebaseConfig = {
   apiKey: "AIzaSyD3qH_zMAOjkhYNp_f8E0NU9lv9d52yAEs",
   authDomain: "kavish-enterprises-website.firebaseapp.com",

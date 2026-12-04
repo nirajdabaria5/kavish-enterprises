@@ -18,19 +18,17 @@ This is a static HTML/CSS/JavaScript website using Firebase Authentication, Clou
 3. Enable **Authentication > Sign-in method > Email/Password**.
 4. Create one admin user with email `kavishenterprises812@gmail.com` and a strong password.
 5. Create **Cloud Firestore** database.
-6. Paste the website Web App config into `firebase-config.js` (already filled for project `kavish-enterprises-website`).
+6. The Firebase web configuration is already filled in `firebase-config.js`; do not replace it.
 7. In Firestore > Rules, publish the contents of `firestore.rules`.
-8. Cloud Storage document uploads for driver applications require enabling Firebase Storage. The current Spark plan does not provide Storage; upgrading to Blaze may be required. Do not promise driver document uploads until Storage is enabled and tested.
-9. If Storage is enabled, publish `storage.rules`.
-10. Deploy the folder to the existing Vercel project (or upload the updated files to the connected GitHub repository).
+8. Deploy the folder to the existing Vercel project (or upload the updated files to the connected GitHub repository).
 
 ## Important configuration
-- `firebase-config.js` is pre-filled with the separate website Firebase project config. Confirm that the matching Web App exists in Firebase Project Settings.
 - Do not add a service-account key or private key to this website.
 - Do not reuse the Tanker Manager Firebase project.
 - Firebase web config is public by design; security comes from Auth and the published rules.
 - Admin access is restricted in the UI and rules to `kavishenterprises812@gmail.com`. Create that exact Firebase Auth user.
 - This starter uses unauthenticated public form submissions and unauthenticated applicant file uploads, with admin-only reads. Public endpoints can attract spam. Before public launch, add App Check and/or CAPTCHA, rate limiting or a server-side submission function.
+- **Important Storage limitation:** Driver document uploads require Firebase Cloud Storage. The current Firebase Spark (free) plan does not provide Storage for this project, so driver applications with mandatory document uploads will not work until Storage is enabled on an eligible billing plan. Do not publish the driver upload form as operational until this is resolved.
 - Uploaded Aadhaar/DL/PAN images are sensitive personal data. Collect only with clear consent, keep admin access tightly controlled, set a retention/deletion policy, and consider using masked Aadhaar instead of full Aadhaar wherever possible. Storage rules restrict downloads to the admin, but anyone who obtains a document URL after admin downloads it can access that downloaded copy.
 - Driver upload limit: 8 MB per file; JPG, PNG and PDF only.
 - Public load and tanker postings are submitted for review; this build does not publish unverified public listings.
