@@ -61,3 +61,11 @@ Keep the existing Vercel project and replace its website files with these files.
 - Load numbers: each load gets `KE/<Month>/<Year>/<NN>` (monthly serial) when it is posted live; shown on the website, in admin, enquiries and the WhatsApp message. Counter is kept in the admin-only `counters` collection (publish firestore.rules again).
 - Request a Tanker records can also be posted live with a commission cut (Reject / Post Live on Website / Close), same as Load Available. Get a Quote keeps the normal status dropdown.
 - **+ Add Own Load** posts directly live on the website (no commission, rate entered is the rate shown) and gets a load number immediately.
+
+
+## v3 – Load workflow (Request a Tanker / Load Available / Own Load)
+**Party load:** Party form submit (Request a Tanker now has a mandatory *Freight Rate* + unit; Load Available has an optional rate) → saved privately as `New` → Admin opens it → **Verify Load** (optional note) → *Step 2*: party rate is pre-filled, enter/tap Kavish commission cut (₹100/200/300/500 or custom) → market rate = party rate − cut → **Post Live on Website** (load number `KE/<Month>/<Year>/<NN>` is generated) → when the deal is done **Close Load & Remove from Website**.
+Statuses: `New → Verified → Published → Closed` (or `Rejected`, which can be re-verified).
+**Own load:** *+ Add Own Load* (Loads tab) skips verification and commission – it goes live immediately and the entered rate is the rate shown.
+Private fields (party name/mobile, party rate, commission) are never copied to `publicLoads`. Commission and expected commission (cut × quantity) are stored in `marketPricing` on the private record.
+**Security:** `firestore.rules` now lets the public create only plain `New` records (no pre-set status/Published/commission/load number). **Re-publish firestore.rules in Firebase Console.**

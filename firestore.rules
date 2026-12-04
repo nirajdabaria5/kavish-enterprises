@@ -5,17 +5,29 @@ service cloud.firestore {
       return request.auth != null
         && request.auth.token.email == "kavishenterprises812@gmail.com";
     }
+
+    // Public form submissions can only create a plain "New" party record.
+    // They can never pre-set workflow/commission/publish fields or pose as an Own Load.
     function validPublicCreate() {
-      return request.resource.data.keys().size() <= 45;
+      return request.resource.data.keys().size() <= 45
+        && request.resource.data.status == 'New'
+        && request.resource.data.get('source', 'Party') == 'Party'
+        && !request.resource.data.keys().hasAny([
+          'publicStatus', 'marketPricing', 'load_no', 'publishedAt',
+          'verifiedAt', 'verifyNote', 'closedAt', 'confirmation'
+        ]);
     }
+
     match /customerEnquiries/{id} {
       allow create: if validPublicCreate();
       allow read, update, delete: if isAdmin();
     }
+    // availableLoads: public party submissions (status New) + admin-created Own Loads
     match /availableLoads/{id} {
-      allow create: if validPublicCreate();
+      allow create: if isAdmin() || validPublicCreate();
       allow read, update, delete: if isAdmin();
     }
+    // publicLoads: only the sanitized copy with market rate; public read, admin write
     match /publicLoads/{id} {
       allow read: if true;
       allow create, update, delete: if isAdmin();
