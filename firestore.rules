@@ -13,18 +13,25 @@ service cloud.firestore {
         && request.resource.data.status == 'New'
         && request.resource.data.get('source', 'Party') == 'Party'
         && !request.resource.data.keys().hasAny([
-          'publicStatus', 'marketPricing', 'load_no', 'publishedAt',
+          'publicStatus', 'marketPricing', 'publishedAt',
           'verifiedAt', 'verifyNote', 'closedAt', 'confirmation'
         ]);
     }
 
+    // Party loads/enquiries must not carry a load number (admin generates it on Post Live).
+    // loadEnquiries are the exception: they legitimately reference the live load's number.
+    function validPartyCreate() {
+      return validPublicCreate()
+        && !request.resource.data.keys().hasAny(['load_no']);
+    }
+
     match /customerEnquiries/{id} {
-      allow create: if validPublicCreate();
+      allow create: if validPartyCreate();
       allow read, update, delete: if isAdmin();
     }
     // availableLoads: public party submissions (status New) + admin-created Own Loads
     match /availableLoads/{id} {
-      allow create: if isAdmin() || validPublicCreate();
+      allow create: if isAdmin() || validPartyCreate();
       allow read, update, delete: if isAdmin();
     }
     // publicLoads: only the sanitized copy with market rate; public read, admin write
