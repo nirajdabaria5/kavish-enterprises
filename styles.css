@@ -94,3 +94,16 @@
 .user-card .role-edit label{display:flex;gap:6px;align-items:center}
 .req-flag{display:inline-block;margin-top:8px;padding:4px 10px;border-radius:20px;background:#fff3d9;color:#8a5a00;font-size:12px;font-weight:800}
 @media(max-width:680px){.role-pick{grid-template-columns:1fr}}
+
+/* ===== Fleet (tankers & drivers) ===== */
+.v-row{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 4px}
+.v-chip{display:inline-block;padding:4px 10px;border-radius:20px;font-size:12px;font-weight:700;background:#eef3f8;color:#29415e}
+.v-chip.ok{background:#e3f6ec;color:#0f6b46}
+.v-chip.soon{background:#fff3d9;color:#8a5a00}
+.v-chip.expired{background:#fde8e8;color:#9b1c1c}
+.v-chip.missing{background:#eef3f8;color:#78879a}
+.offer-check{border-radius:10px;padding:12px 14px;font-size:13.5px;background:#eef6ff;color:#28527d}
+.offer-check.bad{background:#fde8e8;color:#9b1c1c}
+.offer-check.warn{background:#fff3d9;color:#8a5a00}
+.offer-check.good{background:#e9f7f0;color:#0f6b46}
+.offer-check ul{margin:6px 0 0;padding-left:18px}

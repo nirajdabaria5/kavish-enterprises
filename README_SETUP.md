@@ -79,3 +79,11 @@ Private fields (party name/mobile, party rate, commission) are never copied to `
 - Gated now: `load-available.html` (approved Load Poster), the *Enquire / tanker offer* form on `loads.html` (approved Tanker Provider), and the *Request a Tanker* option on `quote.html` (approved Load Poster). *Get Freight Quotation* and the public Live Loads list stay open. Name/company/mobile are filled from the member's profile.
 - **Firebase Console steps:** (1) Authentication → Sign-in method → Email/Password already on; (2) Authentication → Settings → Authorized domains: make sure your Vercel domain is listed; (3) **re-publish `firestore.rules`** (new `users` collection + gated creates).
 - Not in this phase: "My Loads" / "My Offers" lists, tanker/document vault, auto-matching. Owners cannot read `availableLoads` yet because those records also hold the private commission fields.
+
+
+## v5 – My Tankers & Drivers
+- New page `my-tankers.html` (+ `fleet.js`, `validity.js`) for approved Tanker Providers: save every tanker (vehicle no., capacity, SS/MS, permit type, suitable materials, assigned driver, Insurance / Fitness / Permit / PUC / PESO validity) and every driver (name, mobile, DL number, DL validity, Transport licence/badge validity, Hazardous Goods (HGC) validity, experience, city).
+- Offer form on `loads.html` now asks for a saved **tanker** and **driver** (driver auto-fills from the tanker). Expired documents block the offer; documents expiring within 30 days show a warning.
+- Admin → Tanker Offers shows the tanker/driver document validity (expired / expiring highlighted) and pre-fills tanker no., driver name and driver mobile in the WhatsApp confirmation box.
+- **Re-publish `firestore.rules`** (new `tankers` and `drivers` collections; owner + admin only).
+- Photos / PDFs of documents are not stored (Cloud Storage is not enabled on the free plan). Only numbers and validity dates are saved.

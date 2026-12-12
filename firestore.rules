@@ -87,6 +87,25 @@ service cloud.firestore {
       allow create: if validPublicCreate() && approvedAs('provider') && ownedByMe();
       allow read, update, delete: if isAdmin();
     }
+    // ---- Tanker provider's saved fleet: tankers and drivers (private to the owner + admin) ----
+    match /tankers/{id} {
+      allow create: if approvedAs('provider') && ownedByMe() && request.resource.data.keys().size() <= 30;
+      allow read: if isAdmin() || (request.auth != null && resource.data.ownerUid == request.auth.uid);
+      allow update: if isAdmin()
+        || (approvedAs('provider') && resource.data.ownerUid == request.auth.uid
+            && request.resource.data.ownerUid == resource.data.ownerUid
+            && request.resource.data.keys().size() <= 30);
+      allow delete: if isAdmin() || (request.auth != null && resource.data.ownerUid == request.auth.uid);
+    }
+    match /drivers/{id} {
+      allow create: if approvedAs('provider') && ownedByMe() && request.resource.data.keys().size() <= 30;
+      allow read: if isAdmin() || (request.auth != null && resource.data.ownerUid == request.auth.uid);
+      allow update: if isAdmin()
+        || (approvedAs('provider') && resource.data.ownerUid == request.auth.uid
+            && request.resource.data.ownerUid == resource.data.ownerUid
+            && request.resource.data.keys().size() <= 30);
+      allow delete: if isAdmin() || (request.auth != null && resource.data.ownerUid == request.auth.uid);
+    }
     match /counters/{id} {
       allow read, write: if isAdmin();
     }
