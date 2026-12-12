@@ -6,6 +6,18 @@ service cloud.firestore {
         && request.auth.token.email == "kavishenterprises812@gmail.com";
     }
 
+    // ---- Registered users (Load Poster / Tanker Provider) ----
+    function myProfile() {
+      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
+    }
+    // True only for a signed-in user whose account the admin approved for this role.
+    function approvedAs(role) {
+      return request.auth != null
+        && exists(/databases/$(database)/documents/users/$(request.auth.uid))
+        && myProfile().status == 'Approved'
+        && role in myProfile().roles;
+    }
+
     // Public form submissions can only create a plain "New" party record.
     // They can never pre-set workflow/commission/publish fields or pose as an Own Load.
     function validPublicCreate() {
@@ -25,13 +37,44 @@ service cloud.firestore {
         && !request.resource.data.keys().hasAny(['load_no']);
     }
 
+    // A record created by a logged-in member must be stamped with that member's uid.
+    function ownedByMe() {
+      return request.resource.data.get('ownerUid', '') == request.auth.uid;
+    }
+
+    match /users/{uid} {
+      // A person can create only their own profile, always as Pending.
+      allow create: if request.auth != null
+        && request.auth.uid == uid
+        && request.resource.data.status == 'Pending'
+        && request.resource.data.uid == uid
+        && request.resource.data.email == request.auth.token.email
+        && request.resource.data.keys().hasOnly(['uid','name','company','mobile','email','city','state','address','gst','pan','roles','status','createdAt'])
+        && request.resource.data.roles is list
+        && request.resource.data.roles.size() >= 1
+        && request.resource.data.roles.hasOnly(['poster','provider']);
+      allow read: if isAdmin() || (request.auth != null && request.auth.uid == uid);
+      // The owner may edit business details and ask for another role.
+      // status / roles can only be changed by the admin.
+      allow update: if isAdmin()
+        || (request.auth != null && request.auth.uid == uid
+            && request.resource.data.diff(resource.data).affectedKeys()
+                 .hasOnly(['name','company','mobile','city','state','address','gst','pan','requestedRoles'])
+            && request.resource.data.get('requestedRoles', []).hasOnly(['poster','provider']));
+      allow delete: if isAdmin();
+    }
+
+    // "Request a Tanker" posts a load, so it needs an approved Load Poster.
+    // "Get Freight Quotation" stays open to everyone.
     match /customerEnquiries/{id} {
-      allow create: if validPartyCreate();
+      allow create: if validPartyCreate()
+        && (request.resource.data.get('enquiry_type', '') != 'Request a Tanker'
+            || (approvedAs('poster') && ownedByMe()));
       allow read, update, delete: if isAdmin();
     }
-    // availableLoads: public party submissions (status New) + admin-created Own Loads
+    // availableLoads: approved Load Posters (status New) + admin-created Own Loads
     match /availableLoads/{id} {
-      allow create: if isAdmin() || validPartyCreate();
+      allow create: if isAdmin() || (validPartyCreate() && approvedAs('poster') && ownedByMe());
       allow read, update, delete: if isAdmin();
     }
     // publicLoads: only the sanitized copy with market rate; public read, admin write
@@ -39,8 +82,9 @@ service cloud.firestore {
       allow read: if true;
       allow create, update, delete: if isAdmin();
     }
+    // loadEnquiries: tanker offers, only from approved Tanker Providers
     match /loadEnquiries/{id} {
-      allow create: if validPublicCreate();
+      allow create: if validPublicCreate() && approvedAs('provider') && ownedByMe();
       allow read, update, delete: if isAdmin();
     }
     match /counters/{id} {

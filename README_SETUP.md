@@ -69,3 +69,13 @@ Statuses: `New → Verified → Published → Closed` (or `Rejected`, which can 
 **Own load:** *+ Add Own Load* (Loads tab) skips verification and commission – it goes live immediately and the entered rate is the rate shown.
 Private fields (party name/mobile, party rate, commission) are never copied to `publicLoads`. Commission and expected commission (cut × quantity) are stored in `marketPricing` on the private record.
 **Security:** `firestore.rules` now lets the public create only plain `New` records (no pre-set status/Published/commission/load number). **Re-publish firestore.rules in Firebase Console.**
+
+
+## v4 – Member registration & login (Load Poster / Tanker Provider)
+- New pages: `register.html`, `login.html` (with **Forgot password** email reset), `account.html` (member dashboard). Shared code: `auth.js`, `register.js`, `login.js`, `account.js`.
+- Login is **email + password** (no OTP/SMS, so no extra cost). A verification email is sent at sign-up; password reset uses Firebase's free reset email.
+- Registration creates `users/{uid}` with `status: Pending`. Nobody can post or offer until the admin approves them in **Admin → Registrations** (Approve / Reject / Suspend, edit roles, WhatsApp button, extra-role requests).
+- A member can be a **Load Poster**, a **Tanker Provider**, or both (roles are set by the member at sign-up and changed only by the admin).
+- Gated now: `load-available.html` (approved Load Poster), the *Enquire / tanker offer* form on `loads.html` (approved Tanker Provider), and the *Request a Tanker* option on `quote.html` (approved Load Poster). *Get Freight Quotation* and the public Live Loads list stay open. Name/company/mobile are filled from the member's profile.
+- **Firebase Console steps:** (1) Authentication → Sign-in method → Email/Password already on; (2) Authentication → Settings → Authorized domains: make sure your Vercel domain is listed; (3) **re-publish `firestore.rules`** (new `users` collection + gated creates).
+- Not in this phase: "My Loads" / "My Offers" lists, tanker/document vault, auto-matching. Owners cannot read `availableLoads` yet because those records also hold the private commission fields.

@@ -65,3 +65,32 @@
   .hero p{font-size:15px}
   .hero-actions .btn{flex:1 1 auto}
 }
+
+/* ===== Accounts: register / login / dashboard / gates ===== */
+.role-pick{display:grid;grid-template-columns:repeat(2,1fr);gap:12px}
+.role-option{display:flex;gap:12px;align-items:flex-start;padding:14px 16px;border:1.5px solid #cfd8e3;border-radius:10px;cursor:pointer;background:#fff;transition:border-color .15s,background .15s}
+.role-option input{margin-top:4px;width:18px;height:18px;accent-color:var(--navy)}
+.role-option b{display:block;color:var(--navy);font-size:15px}
+.role-option small{display:block;color:var(--muted);font-size:12.5px;margin-top:2px}
+.role-option:has(input:checked){border-color:var(--navy);background:#eef4fb}
+.role-option:has(input:focus-visible){outline:2px solid var(--gold);outline-offset:2px}
+.check.consent,label.check:has(input[name=consent]){align-items:flex-start;font-weight:600;line-height:1.45}
+.link-btn{background:none;border:0;padding:6px 2px;color:var(--navy);font:inherit;font-size:14px;font-weight:800;text-decoration:underline;cursor:pointer}
+.link-btn:disabled{opacity:.6;cursor:default}
+.account-head{display:flex;justify-content:space-between;align-items:flex-start;gap:16px;flex-wrap:wrap;margin-bottom:6px}
+.state-chip{display:inline-block;padding:7px 14px;border-radius:30px;font-size:13px;font-weight:800;background:#eef3f8;color:#29415e}
+.state-chip.pending{background:#fff3d9;color:#8a5a00}
+.state-chip.approved{background:#e3f6ec;color:#0f6b46}
+.state-chip.rejected{background:#fde8e8;color:#9b1c1c}
+.notice.ok{background:#e9f7f0;color:#0f6b46}
+.role-line{display:flex;gap:8px;flex-wrap:wrap;margin:4px 0 6px}
+.gate-card{max-width:760px;margin:0 auto 24px;background:#fff;border:1px solid var(--line);border-left:5px solid var(--gold);border-radius:12px;padding:22px 24px;box-shadow:var(--shadow)}
+.gate-card h3{margin:0 0 6px;color:var(--navy)}
+.gate-card p{margin:0 0 14px;color:var(--muted);font-size:14px}
+.gate-card .btn{margin-right:8px}
+.user-card .user-top{display:flex;justify-content:space-between;gap:10px;align-items:flex-start;flex-wrap:wrap}
+.user-card .user-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px;align-items:center}
+.user-card .role-edit{display:flex;gap:14px;align-items:center;flex-wrap:wrap;font-size:13px;font-weight:700;color:var(--navy);margin-top:12px}
+.user-card .role-edit label{display:flex;gap:6px;align-items:center}
+.req-flag{display:inline-block;margin-top:8px;padding:4px 10px;border-radius:20px;background:#fff3d9;color:#8a5a00;font-size:12px;font-weight:800}
+@media(max-width:680px){.role-pick{grid-template-columns:1fr}}
