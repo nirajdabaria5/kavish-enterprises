@@ -107,3 +107,16 @@
 .offer-check.warn{background:#fff3d9;color:#8a5a00}
 .offer-check.good{background:#e9f7f0;color:#0f6b46}
 .offer-check ul{margin:6px 0 0;padding-left:18px}
+
+/* ===== Poster dashboard: My Loads ===== */
+.lp-steps{list-style:none;display:flex;gap:0;margin:16px 0 4px;padding:0;overflow-x:auto}
+.lp-steps li{flex:1;min-width:92px;position:relative;text-align:center;font-size:12px;font-weight:700;color:#8a98aa;padding-top:22px}
+.lp-steps li span{position:absolute;top:0;left:50%;width:14px;height:14px;margin-left:-7px;border-radius:50%;background:#dfe6ee;border:2px solid #dfe6ee;z-index:1}
+.lp-steps li::before{content:"";position:absolute;top:6px;left:-50%;width:100%;height:2px;background:#dfe6ee}
+.lp-steps li:first-child::before{display:none}
+.lp-steps li.done{color:#0f6b46}
+.lp-steps li.done span,.lp-steps li.done::before{background:#1c9a66;border-color:#1c9a66}
+.lp-steps li.current{color:var(--navy)}
+.lp-steps li.current span{background:var(--gold);border-color:var(--navy)}
+.lp-steps li.current::before{background:#1c9a66}
+.notice.bad{background:#fde8e8;color:#9b1c1c}

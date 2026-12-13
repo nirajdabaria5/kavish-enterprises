@@ -106,6 +106,18 @@ service cloud.firestore {
             && request.resource.data.keys().size() <= 30);
       allow delete: if isAdmin() || (request.auth != null && resource.data.ownerUid == request.auth.uid);
     }
+    // ---- myLoads: poster-safe status copy of a load (no commission / market rate) ----
+    // The poster creates it once, as "Under Review"; every later change is made by the admin only.
+    match /myLoads/{id} {
+      allow create: if isAdmin()
+        || (approvedAs('poster') && ownedByMe()
+            && request.resource.data.status == 'Under Review'
+            && request.resource.data.keys().hasOnly(['ownerUid','status','material','loading_location','unloading_location','quantity','quantity_unit','loading_date','vehicle_requirement','partyRate','partyRateUnit','createdAt','statusChangedAt'])
+            && get(/databases/$(database)/documents/availableLoads/$(id)).data.ownerUid == request.auth.uid);
+      allow read: if isAdmin() || (request.auth != null && resource.data.ownerUid == request.auth.uid);
+      allow update, delete: if isAdmin();
+    }
+
     match /counters/{id} {
       allow read, write: if isAdmin();
     }

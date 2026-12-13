@@ -87,3 +87,9 @@ Private fields (party name/mobile, party rate, commission) are never copied to `
 - Admin → Tanker Offers shows the tanker/driver document validity (expired / expiring highlighted) and pre-fills tanker no., driver name and driver mobile in the WhatsApp confirmation box.
 - **Re-publish `firestore.rules`** (new `tankers` and `drivers` collections; owner + admin only).
 - Photos / PDFs of documents are not stored (Cloud Storage is not enabled on the free plan). Only numbers and validity dates are saved.
+
+## v6 – Load Poster dashboard (My Loads)
+- New page `my-loads.html` (+ `myloads.js`). A Load Poster sees each posted load with a status stepper: Under Review → Verified → Live → Tanker Assigned → Completed (or Rejected with the admin's reason / Closed).
+- Poster only sees a safe copy in the new `myLoads` collection: route, material, quantity, loading date and the rate the poster entered. Commission and market rate never go there.
+- The admin panel keeps it in sync automatically: Verify, Reject (asks for a reason), Post Live, WhatsApp tanker confirmation (→ Tanker Assigned), Close, Delete. New button **Mark Completed** on Live/Closed loads.
+- **Re-publish `firestore.rules`** (new `myLoads` block). Loads posted before this version have no copy, so they do not show on the dashboard.

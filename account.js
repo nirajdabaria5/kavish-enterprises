@@ -13,7 +13,7 @@ const STATUS_NOTE = {
 function actionCards(p) {
   const has = r => (p.roles || []).includes(r);
   const out = [];
-  if (has("poster")) out.push(`<article class="card"><h3>Post a Load</h3><p>Apna load post karo, Kavish team verify karke tanker arrange karegi.</p><a class="btn small blue" href="load-available.html">Post a Load</a> <a class="btn small outline" href="quote.html?type=tanker">Request a Tanker</a></article>`);
+  if (has("poster")) out.push(`<article class="card"><h3>Post a Load</h3><p>Apna load post karo, Kavish team verify karke tanker arrange karegi.</p><a class="btn small blue" href="load-available.html">Post a Load</a> <a class="btn small outline" href="my-loads.html">My Loads</a> <a class="btn small outline" href="quote.html?type=tanker">Request a Tanker</a></article>`);
   if (has("provider")) out.push(`<article class="card"><h3>Find a Load</h3><p>Live loads dekho aur apna tanker offer karo.</p><a class="btn small blue" href="loads.html">View Live Loads</a></article>`,`<article class="card"><h3>My Tankers &amp; Drivers</h3><p>Apne tanker, driver aur documents ki validity ek baar save karo, offer bhejte waqt bas select karo.</p><a class="btn small blue" href="my-tankers.html">Manage Tankers &amp; Drivers</a></article>`);
   return out.join("");
 }
