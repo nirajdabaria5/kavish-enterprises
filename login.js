@@ -36,3 +36,11 @@ resetForm.addEventListener("submit", async e => {
     else say(st, "Agar ye email registered hai, to password reset ka link bhej diya gaya hai. Inbox ya Spam folder check karo.", "success");
   } finally { btn.disabled = false; }
 });
+
+// Coming from "Request a Tanker" / "Post a Load": explain why login is needed and send new users to Load Poster registration.
+if (safeNext("") === "load-available.html") {
+  const c = $("#login-context");
+  c.innerHTML = "Load post karne / tanker request karne ke liye pehle login karo. <b>Naya ho to Register karo</b>, Kavish team verify karke approve karegi.";
+  c.classList.remove("hidden");
+  $("#register-link").href = "register.html?role=poster";
+}
