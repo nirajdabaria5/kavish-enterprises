@@ -141,5 +141,9 @@ onAuthStateChanged(auth, async u => {
       root.innerHTML = `<div class="gate-card"><h3>${p.status !== "Approved" ? "Approval pending" : "Tanker Provider role chahiye"}</h3><p>${p.status !== "Approved" ? "Account approve hone ke baad aap tanker aur driver add kar paoge." : "My Account se Tanker Provider role request bhejo."}</p><a class="btn blue small" href="account.html">My Account</a></div>`; return;
     }
     user = u; await loadAll(); render();
-  } catch (ex) { root.innerHTML = '<p class="status error">Page load nahi ho paya. Refresh karo.</p>'; }
+  } catch (ex) {
+    console.error("My Tankers load failed:", ex);
+    const hint = ex?.code === "permission-denied" ? "Firestore rules mein tankers / drivers ka section abhi publish nahi hua (firestore.rules dobara publish karo)." : "Refresh karke dobara try karo.";
+    root.innerHTML = `<p class="status error">Page load nahi ho paya. ${hint}<br><small>Error: ${esc(ex?.code || ex?.message || "unknown")}</small></p>`;
+  }
 });

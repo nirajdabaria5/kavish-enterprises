@@ -131,7 +131,7 @@ async function loadAdmin(){
  const panel=$("#admin-data"), modal=$("#record-modal"), modalContent=$("#modal-content"), modalStatus=$("#modal-status"), modalMessage=$("#modal-message");
  const esc=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
  const nice=k=>k.replace(/_/g," ").replace(/([A-Z])/g," $1").replace(/^./,c=>c.toUpperCase());
- const display=v=>{if(v==null||v==="")return "—";if(typeof v==="object"){if(v.toDate)return v.toDate().toLocaleString("en-IN");return JSON.stringify(v);}return String(v);};
+ const display=v=>{if(v==null||v==="")return "—";if(typeof v==="string"&&/^\d{4}-\d{2}-\d{2}$/.test(v))return v.split("-").reverse().join("-");if(typeof v==="object"){if(v.toDate)return v.toDate().toLocaleString("en-IN");return JSON.stringify(v);}return String(v);};
  const ROLE_NAMES={poster:"Load Poster",provider:"Tanker Provider"};
  async function renderUsers(){
   panel.innerHTML='<p class="admin-empty">Loading registrations…</p>';
@@ -171,7 +171,7 @@ async function loadAdmin(){
   $$('[data-open-record]',panel).forEach(b=>b.addEventListener('click',()=>openRecord(b.dataset.openRecord)));
  }catch(e){panel.innerHTML=`<p class="status error">${esc(e.message)}</p>`;}}
  async function openRecord(id){try{const sourceCollection=collectionForTab(current);const snap=await getDocs(query(collection(db,sourceCollection)));const found=snap.docs.find(d=>d.id===id);if(!found)return;activeRecord={id,data:found.data(),collection:sourceCollection};const x=activeRecord.data;$("#modal-title").textContent=labels[current]+" Details";
-  const entries=Object.entries(x).filter(([k,v])=>!['createdAt','status','consent','confirmation','load_id'].includes(k)&&v!==undefined);
+  const entries=Object.entries(x).filter(([k,v])=>!['createdAt','status','consent','confirmation','load_id','tanker_id','driver_id','ownerUid'].includes(k)&&v!==undefined);
   modalContent.innerHTML='<div class="record-detail-grid">'+entries.map(([k,v])=>{if(k==='documents'&&v&&typeof v==='object')return `<div class="record-detail"><b>Documents</b><span>${Object.entries(v).map(([dk,path])=>`<button class="btn small outline" type="button" data-modal-doc="${esc(path)}">${esc(nice(dk))}</button>`).join(' ')}</span></div>`;return `<div class="record-detail"><b>${esc(nice(k))}</b><span>${esc(display(v))}</span></div>`;}).join('')+'</div>';
   modalStatus.onchange=null;modalStatus.innerHTML=statusOptions.map(v=>`<option value="${esc(v)}" ${x.status===v?'selected':''}>${esc(v)}</option>`).join('');status(modalMessage,"");
   const isLoad=isLoadTab();
