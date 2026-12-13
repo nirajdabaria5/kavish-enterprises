@@ -91,8 +91,9 @@ function myLoadPayload(x){
  const o={ownerUid:x.ownerUid,material:x.material,loading_location:x.loading_location,unloading_location:x.unloading_location,quantity:x.quantity,quantity_unit:x.quantity_unit,loading_date:x.loading_date,vehicle_requirement:x.vehicle_requirement||[x.capacity,x.tanker_type].filter(Boolean).join(" "),partyRate:x.freight,partyRateUnit:x.freight_unit,load_no:x.load_no,createdAt:x.createdAt};
  Object.keys(o).forEach(k=>{if(o[k]===undefined||o[k]===null||o[k]==="")delete o[k];});return o;
 }
-// Adds the mirror write to a batch (admin side). Only party loads posted by a member have an owner.
-function mirrorLoad(batch,id,x,patch){if(!x||!x.ownerUid)return;batch.set(doc(db,"myLoads",id),{...myLoadPayload(x),...patch,statusChangedAt:serverTimestamp()},{merge:true});}
+// Admin side: update the poster's copy AFTER the main write. A failure here never blocks the admin action.
+const SYNC_WARN=" (Poster ke dashboard mein status update nahi hua. firestore.rules publish hue ya nahi check karo.)";
+async function syncMyLoad(id,x,patch){if(!x||!x.ownerUid)return true;try{await setDoc(doc(db,"myLoads",id),{...myLoadPayload(x),...patch,statusChangedAt:serverTimestamp()},{merge:true});return true;}catch(e){console.warn("myLoads sync failed",e);return false;}}
 async function saveForm(form,collectionName,extra={}){if(!configured)throw new Error(configWarning());const data=Object.fromEntries(new FormData(form).entries());Object.keys(data).forEach(k=>data[k]=clean(data[k]));if(!data.freight){delete data.freight;delete data.freight_unit;}return await addDoc(collection(db,collectionName),{...data,...extra,source:"Party",status:"New",createdAt:serverTimestamp()});}
 const customerForm=$("#customer-form");
 if(customerForm){const typeEl=customerForm.elements.enquiry_type,rateBox=$("#rate-field",customerForm),fr=customerForm.elements.freight,fu=customerForm.elements.freight_unit,qu=customerForm.elements.quantity_unit;const syncRate=()=>{const need=typeEl.value==="Request a Tanker";rateBox.hidden=!need;$("#poster-notice")?.classList.toggle("hidden",!need);fr.required=need;fu.required=need;if(!need){fr.value="";fu.value="";}};typeEl.addEventListener("change",syncRate);qu.addEventListener("change",()=>{if(!fu.value&&qu.value)fu.value="per "+qu.value;});syncRate();}
@@ -239,8 +240,7 @@ async function loadAdmin(){
      const closeIt=$('[name="close_after"]',modalContent)?.checked;
      {const bt=writeBatch(db);bt.update(doc(db,'loadEnquiries',activeRecord.id),{status:'Selected',confirmation:conf});
       if(closeIt){bt.delete(doc(db,'publicLoads',loadId));bt.update(doc(db,ldCol,loadId),{publicStatus:'Closed',closedAt:serverTimestamp(),status:'Closed'});}
-      if(ldCol==='availableLoads'&&loadId)mirrorLoad(bt,loadId,ld,{status:'Tanker Assigned'});
-      await bt.commit();}
+      await bt.commit();if(ldCol==='availableLoads'&&loadId)await syncMyLoad(loadId,ld,{status:'Tanker Assigned'});}
      activeRecord.data.status='Selected';modalStatus.value='Selected';
      const url='https://wa.me/91'+to+'?text='+encodeURIComponent(msg);
      if(w){w.location.href=url;status(st,'Saved. WhatsApp khul gaya, wahan Send dabao.','success');}else{st.className='status success';st.innerHTML=`Saved. <a href="${esc(url)}" target="_blank" rel="noopener">Yahan dabake WhatsApp kholo</a>`;}
@@ -254,13 +254,13 @@ async function loadAdmin(){
  function closeModal(){modal.classList.add('hidden');activeRecord=null;}
  $$('[data-close-modal]',modal).forEach(b=>b.addEventListener('click',closeModal));document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!modal.classList.contains('hidden'))closeModal();});
  $('#modal-save').addEventListener('click',async()=>{if(!activeRecord||isLoadRec())return;const b=$('#modal-save');b.disabled=true;try{await updateDoc(doc(db,activeRecord.collection,activeRecord.id),{status:modalStatus.value});status(modalMessage,'Status updated successfully.','success');await render();activeRecord.data.status=modalStatus.value;}catch(e){status(modalMessage,e.message,'error');}finally{b.disabled=false;}});
- async function setLoadDecision(nextStatus){if(!isLoadRec())return;const button=$('#reject-load');let reason='';if(nextStatus==='Rejected'){const note=($('[name="verify_note"]',modalContent)?.value||'').trim();const r=prompt('Reject karne ka reason likho (Load Poster ko dikhega):',note);if(r===null)return;reason=r.trim();}button.disabled=true;try{{const bt=writeBatch(db);bt.update(doc(db,activeRecord.collection,activeRecord.id),{status:nextStatus,publicStatus:nextStatus,rejectReason:reason});mirrorLoad(bt,activeRecord.id,activeRecord.data,{status:nextStatus,rejectReason:reason});await bt.commit();}activeRecord.data.status=nextStatus;activeRecord.data.publicStatus=nextStatus;status(modalMessage,`Load marked ${nextStatus}. It is not public yet.`, 'success');$('#reject-load').hidden=true;await render();}catch(e){status(modalMessage,'Could not update load: '+(e.code?e.code+' — ':'')+e.message,'error');}finally{button.disabled=false;}}
+ async function setLoadDecision(nextStatus){if(!isLoadRec())return;const button=$('#reject-load');let reason='';if(nextStatus==='Rejected'){const note=($('[name="verify_note"]',modalContent)?.value||'').trim();const r=prompt('Reject karne ka reason likho (Load Poster ko dikhega):',note);if(r===null)return;reason=r.trim();}button.disabled=true;try{await updateDoc(doc(db,activeRecord.collection,activeRecord.id),{status:nextStatus,publicStatus:nextStatus,rejectReason:reason});const okSync=await syncMyLoad(activeRecord.id,activeRecord.data,{status:nextStatus,rejectReason:reason});if(!okSync)alert('Load reject ho gaya, lekin poster ke dashboard mein status update nahi hua.'+SYNC_WARN);activeRecord.data.status=nextStatus;activeRecord.data.publicStatus=nextStatus;status(modalMessage,`Load marked ${nextStatus}. It is not public yet.`, 'success');$('#reject-load').hidden=true;await render();}catch(e){status(modalMessage,'Could not update load: '+(e.code?e.code+' — ':'')+e.message,'error');}finally{button.disabled=false;}}
  $('#reject-load').addEventListener('click',()=>setLoadDecision('Rejected'));
  $('#verify-load').addEventListener('click',async()=>{
   if(!isLoadRec())return;const b=$('#verify-load');b.disabled=true;const id=activeRecord.id;
   try{const note=($('[name="verify_note"]',modalContent)?.value||'').trim();
-   {const bt=writeBatch(db);bt.update(doc(db,activeRecord.collection,id),{status:'Verified',publicStatus:'Verified',verifiedAt:serverTimestamp(),verifyNote:note});mirrorLoad(bt,id,activeRecord.data,{status:'Verified'});await bt.commit();}
-   await render();await openRecord(id);status(modalMessage,'Load verified. Ab commission cut daalo aur Post Live karo.','success');}
+   await updateDoc(doc(db,activeRecord.collection,id),{status:'Verified',publicStatus:'Verified',verifiedAt:serverTimestamp(),verifyNote:note});const okSync=await syncMyLoad(id,activeRecord.data,{status:'Verified'});
+   await render();await openRecord(id);status(modalMessage,'Load verified. Ab commission cut daalo aur Post Live karo.'+(okSync?'':SYNC_WARN),okSync?'success':'error');}
   catch(e){status(modalMessage,'Could not verify: '+(e.code?e.code+' — ':'')+e.message,'error');}finally{b.disabled=false;}
  });
  $('#publish-load').addEventListener('click',async()=>{
@@ -292,10 +292,10 @@ async function loadAdmin(){
    const batch=writeBatch(db);
    batch.update(doc(db,activeRecord.collection,activeRecord.id),{load_no:loadNo,marketPricing,publicStatus:'Published',publishedAt:serverTimestamp(),status:'Published'});
    batch.set(doc(db,'publicLoads',activeRecord.id),publicData);
-   mirrorLoad(batch,activeRecord.id,{...x,load_no:loadNo},{status:'Live'});
    await batch.commit();
+   const okSync=await syncMyLoad(activeRecord.id,{...x,load_no:loadNo},{status:'Live'});
    activeRecord.data.marketPricing=marketPricing;activeRecord.data.load_no=loadNo;activeRecord.data.publicStatus='Published';activeRecord.data.status='Published';modalStatus.value='Published';
-   status(modalMessage,'Load '+loadNo+' is now LIVE on the website. Only basic details and market rate are public.','success');
+   status(modalMessage,'Load '+loadNo+' is now LIVE on the website. Only basic details and market rate are public.'+(okSync?'':SYNC_WARN),okSync?'success':'error');
    $('#close-load').hidden=false;$('#reject-load').hidden=true;b.hidden=true;b.textContent=oldLabel;await render();
   }catch(e){const hint=e.code==='permission-denied'?' Publish permission denied: open Firebase Console → Firestore Database → Rules and publish the included firestore.rules file.':'';status(modalMessage,'Could not publish load: '+(e.code?e.code+' — ':'')+e.message+hint,'error');}
   finally{b.disabled=false;if(b.textContent==='Publishing…')b.textContent=oldLabel;}
@@ -304,16 +304,16 @@ async function loadAdmin(){
   if(!isLoadRec())return;
   if(!confirm('Close this load and remove it from the public website? The original admin record and rates will remain saved.'))return;
   const b=$('#close-load');b.disabled=true;
-  try{const batch=writeBatch(db);batch.delete(doc(db,'publicLoads',activeRecord.id));batch.update(doc(db,activeRecord.collection,activeRecord.id),{publicStatus:'Closed',closedAt:serverTimestamp(),status:'Closed'});if(activeRecord.data.ownerUid){const cur=await getDoc(doc(db,'myLoads',activeRecord.id));const cs=cur.exists()?cur.data().status:'';if(cs!=='Tanker Assigned'&&cs!=='Completed')mirrorLoad(batch,activeRecord.id,activeRecord.data,{status:'Closed'});}await batch.commit();activeRecord.data.publicStatus='Closed';activeRecord.data.status='Closed';modalStatus.value='Closed';status(modalMessage,'Load closed and removed from the public website. Original admin record retained.','success');b.hidden=true;await render();}
+  try{const batch=writeBatch(db);batch.delete(doc(db,'publicLoads',activeRecord.id));batch.update(doc(db,activeRecord.collection,activeRecord.id),{publicStatus:'Closed',closedAt:serverTimestamp(),status:'Closed'});await batch.commit();if(activeRecord.data.ownerUid){let cs='';try{const cur=await getDoc(doc(db,'myLoads',activeRecord.id));cs=cur.exists()?cur.data().status:'';}catch(e){}if(cs!=='Tanker Assigned'&&cs!=='Completed')await syncMyLoad(activeRecord.id,activeRecord.data,{status:'Closed'});}activeRecord.data.publicStatus='Closed';activeRecord.data.status='Closed';modalStatus.value='Closed';status(modalMessage,'Load closed and removed from the public website. Original admin record retained.','success');b.hidden=true;await render();}
   catch(e){status(modalMessage,'Could not close load: '+(e.code?e.code+' — ':'')+e.message,'error');}finally{b.disabled=false;}
  });
  $('#complete-load').addEventListener('click',async()=>{
   if(!isLoadRec())return;if(!confirm('Is load ki trip complete ho gayi? Load website se hat jayega aur poster ko "Completed" dikhega.'))return;
   const b=$('#complete-load');b.disabled=true;
-  try{const batch=writeBatch(db);batch.delete(doc(db,'publicLoads',activeRecord.id));batch.update(doc(db,activeRecord.collection,activeRecord.id),{publicStatus:'Completed',status:'Completed',completedAt:serverTimestamp()});mirrorLoad(batch,activeRecord.id,activeRecord.data,{status:'Completed'});await batch.commit();activeRecord.data.status='Completed';activeRecord.data.publicStatus='Completed';status(modalMessage,'Load marked Completed.','success');b.hidden=true;$('#close-load').hidden=true;await render();}
+  try{const batch=writeBatch(db);batch.delete(doc(db,'publicLoads',activeRecord.id));batch.update(doc(db,activeRecord.collection,activeRecord.id),{publicStatus:'Completed',status:'Completed',completedAt:serverTimestamp()});await batch.commit();const okSync=await syncMyLoad(activeRecord.id,activeRecord.data,{status:'Completed'});activeRecord.data.status='Completed';activeRecord.data.publicStatus='Completed';status(modalMessage,'Load marked Completed.'+(okSync?'':SYNC_WARN),okSync?'success':'error');b.hidden=true;$('#close-load').hidden=true;await render();}
   catch(e){status(modalMessage,'Could not mark completed: '+(e.code?e.code+' — ':'')+e.message,'error');}finally{b.disabled=false;}
  });
- $('#modal-delete').addEventListener('click',async()=>{if(!activeRecord)return;if(!confirm('Permanently delete this submission? This cannot be undone.'))return;const b=$('#modal-delete');b.disabled=true;try{if(isLoadRec()){const bt=writeBatch(db);bt.delete(doc(db,'publicLoads',activeRecord.id));bt.delete(doc(db,'myLoads',activeRecord.id));bt.delete(doc(db,activeRecord.collection,activeRecord.id));await bt.commit();}else{await deleteDoc(doc(db,activeRecord.collection,activeRecord.id));}await render();closeModal();}catch(e){status(modalMessage,e.message,'error');}finally{b.disabled=false;}});
+ $('#modal-delete').addEventListener('click',async()=>{if(!activeRecord)return;if(!confirm('Permanently delete this submission? This cannot be undone.'))return;const b=$('#modal-delete');b.disabled=true;try{if(isLoadRec()){const bt=writeBatch(db);bt.delete(doc(db,'publicLoads',activeRecord.id));bt.delete(doc(db,activeRecord.collection,activeRecord.id));await bt.commit();try{await deleteDoc(doc(db,'myLoads',activeRecord.id));}catch(e){console.warn('myLoads delete failed',e);}}else{await deleteDoc(doc(db,activeRecord.collection,activeRecord.id));}await render();closeModal();}catch(e){status(modalMessage,e.message,'error');}finally{b.disabled=false;}});
  $$('[data-tab]').forEach(b=>b.addEventListener('click',()=>{$$('[data-tab]').forEach(x=>x.classList.remove('active'));b.classList.add('active');current=b.dataset.tab;$('#current-title').textContent=labels[current];render();}));
 $('#current-title').textContent=labels[current];render();window.__adminRender=render;
 }
