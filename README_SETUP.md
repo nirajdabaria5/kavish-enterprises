@@ -93,3 +93,24 @@ Private fields (party name/mobile, party rate, commission) are never copied to `
 - Poster only sees a safe copy in the new `myLoads` collection: route, material, quantity, loading date and the rate the poster entered. Commission and market rate never go there.
 - The admin panel keeps it in sync automatically: Verify, Reject (asks for a reason), Post Live, WhatsApp tanker confirmation (→ Tanker Assigned), Close, Delete. New button **Mark Completed** on Live/Closed loads.
 - **Re-publish `firestore.rules`** (new `myLoads` block). Loads posted before this version have no copy, so they do not show on the dashboard.
+
+
+## v7 – Tanker busy / free
+- When the admin sends the WhatsApp loading confirmation, the offered tanker is marked **On Load** (`busy`, `busyLoadNo`, `busyOfferId`, `busySince` on `tankers/{id}`). Only the admin can change these fields (rules).
+- A tanker that is On Load cannot be offered again: it is disabled in the offer dropdown, blocked in the offer form, and refused by the rules.
+- Admin → **Tankers On Load** tab lists busy tankers with load number, driver and owner, a WhatsApp button to ask the owner for the receiving, and **Receiving mil gayi, Tanker free karo**. The same button appears inside the offer that holds the tanker. Freeing a tanker does **not** complete the load; use **Mark Completed** separately.
+- The admin cannot confirm a second offer on a tanker that is still On Load.
+- Providers see Available / On Load on My Tankers & Drivers (read-only) and cannot delete a busy tanker.
+- **Re-publish `firestore.rules`.**
+
+## v8 – Tanker picker
+- Offer form: tankers show as selectable tiles. **Available** tankers are normal and clickable; tankers that are **On Load** are greyed out, show the load number and cannot be selected.
+- My Tankers & Drivers: On Load tankers appear greyed out.
+- No new rules needed (front-end change only).
+
+## v9 – One pending offer per tanker + Withdraw
+- When a provider sends an offer, the tanker is locked (`appliedOfferId`, `appliedLoadId`, `appliedLoadNo`, `appliedAt` on `tankers/{id}`). It shows greyed out ("Applied · load no. · admin ke decision ka wait") in the offer form and on My Tankers & Drivers, and cannot be offered to another load.
+- The lock is released when the admin **Rejects** the offer, **Selects** it (the tanker then becomes On Load), or **closes / completes / deletes the load** (its still-pending offers are set to *Closed*).
+- The provider can **Withdraw offer** at any time while the offer is still pending (New / Under Review / Contacted). Once the admin has selected or rejected it, withdrawal is refused. A withdrawn offer shows as *Withdrawn* in the admin panel and cannot be confirmed.
+- The rules enforce the lock: an offer can only be created together with a lock on a tanker that is free, and the lock can only be cleared together with withdrawing that offer.
+- **Re-publish `firestore.rules`.**

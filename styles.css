@@ -120,3 +120,21 @@
 .lp-steps li.current span{background:var(--gold);border-color:var(--navy)}
 .lp-steps li.current::before{background:#1c9a66}
 .notice.bad{background:#fde8e8;color:#9b1c1c}
+
+/* ===== Tanker picker (offer form) + busy tankers greyed out ===== */
+.tanker-pick{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:10px;margin-top:4px}
+.tp-card{display:flex;flex-direction:column;gap:3px;text-align:left;padding:12px 14px;border:1.5px solid #cfd8e3;border-radius:10px;background:#fff;font:inherit;color:var(--navy);cursor:pointer;transition:border-color .15s,background .15s}
+.tp-card b{font-size:15px}
+.tp-card span{font-size:12.5px;color:var(--muted)}
+.tp-card em{font-style:normal;font-size:12px;font-weight:800;color:#0f6b46}
+.tp-card:hover{border-color:var(--navy)}
+.tp-card.sel{border-color:var(--navy);background:#eef4fb;box-shadow:0 0 0 2px var(--gold)}
+.tp-card:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+.tp-card.busy{background:#f1f3f6;border-color:#e0e5eb;color:#8a95a5;cursor:not-allowed;filter:grayscale(1);opacity:.75}
+.tp-card.busy span,.tp-card.busy em{color:#8a95a5}
+.tp-card.busy:hover{border-color:#e0e5eb}
+.fleet-card.is-busy{background:#f6f7f9;filter:grayscale(.85);opacity:.78}
+.tp-card.applied{opacity:1}
+.tp-card.applied em{color:#5f6b7a}
+.tp-withdraw{margin-top:8px;align-self:flex-start;padding:6px 12px;border:1.5px solid var(--navy);border-radius:8px;background:#fff;color:var(--navy);font:inherit;font-size:12.5px;font-weight:800;cursor:pointer}
+.tp-withdraw:disabled{opacity:.6;cursor:default}

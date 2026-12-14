@@ -42,6 +42,10 @@ service cloud.firestore {
       return request.resource.data.get('ownerUid', '') == request.auth.uid;
     }
 
+    // ---- Tanker "applied" lock: a tanker can have one pending offer at a time ----
+    function appliedKeys() { return ['appliedOfferId','appliedLoadId','appliedLoadNo','appliedAt']; }
+    function pendingStatus(s) { return s in ['New','Under Review','Contacted']; }
+
     match /users/{uid} {
       // A person can create only their own profile, always as Pending.
       allow create: if request.auth != null
@@ -84,17 +88,45 @@ service cloud.firestore {
     }
     // loadEnquiries: tanker offers, only from approved Tanker Providers
     match /loadEnquiries/{id} {
-      allow create: if validPublicCreate() && approvedAs('provider') && ownedByMe();
-      allow read, update, delete: if isAdmin();
+      // The offered tanker must belong to the provider, must not be On Load and must have no other
+      // pending offer; the same batch must lock it (appliedOfferId == this offer's id).
+      allow create: if validPublicCreate() && approvedAs('provider') && ownedByMe()
+        && request.resource.data.get('tanker_id', '') != ''
+        && get(/databases/$(database)/documents/tankers/$(request.resource.data.tanker_id)).data.ownerUid == request.auth.uid
+        && get(/databases/$(database)/documents/tankers/$(request.resource.data.tanker_id)).data.get('busy', false) == false
+        && get(/databases/$(database)/documents/tankers/$(request.resource.data.tanker_id)).data.get('appliedOfferId', '') == ''
+        && getAfter(/databases/$(database)/documents/tankers/$(request.resource.data.tanker_id)).data.get('appliedOfferId', '') == id;
+      allow read, delete: if isAdmin();
+      // admin: anything. The provider may only withdraw his own offer while it is still pending.
+      allow update: if isAdmin()
+        || (request.auth != null && resource.data.ownerUid == request.auth.uid
+            && pendingStatus(resource.data.status)
+            && request.resource.data.status == 'Withdrawn'
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status','withdrawnAt']));
     }
+
     // ---- Tanker provider's saved fleet: tankers and drivers (private to the owner + admin) ----
+    // busy / busyLoadNo / ... (On Load status) can be changed by the admin only.
     match /tankers/{id} {
-      allow create: if approvedAs('provider') && ownedByMe() && request.resource.data.keys().size() <= 30;
+      allow create: if approvedAs('provider') && ownedByMe() && request.resource.data.keys().size() <= 30
+        && !request.resource.data.keys().hasAny(['busy','busyLoadId','busyLoadNo','busyOfferId','busySince','freedAt','appliedOfferId','appliedLoadId','appliedLoadNo','appliedAt']);
       allow read: if isAdmin() || (request.auth != null && resource.data.ownerUid == request.auth.uid);
       allow update: if isAdmin()
         || (approvedAs('provider') && resource.data.ownerUid == request.auth.uid
             && request.resource.data.ownerUid == resource.data.ownerUid
-            && request.resource.data.keys().size() <= 30);
+            && request.resource.data.keys().size() <= 30
+            && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['busy','busyLoadId','busyLoadNo','busyOfferId','busySince','freedAt'])
+            && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(appliedKeys())
+                // applying: only with a brand-new offer created in the same batch
+                || (resource.data.get('appliedOfferId', '') == ''
+                    && request.resource.data.get('appliedOfferId', '') != ''
+                    && getAfter(/databases/$(database)/documents/loadEnquiries/$(request.resource.data.appliedOfferId)).data.tanker_id == id
+                    && getAfter(/databases/$(database)/documents/loadEnquiries/$(request.resource.data.appliedOfferId)).data.ownerUid == request.auth.uid
+                    && getAfter(/databases/$(database)/documents/loadEnquiries/$(request.resource.data.appliedOfferId)).data.status == 'New')
+                // clearing: only together with withdrawing that offer
+                || (resource.data.get('appliedOfferId', '') != ''
+                    && request.resource.data.get('appliedOfferId', '') == ''
+                    && getAfter(/databases/$(database)/documents/loadEnquiries/$(resource.data.appliedOfferId)).data.status == 'Withdrawn')));
       allow delete: if isAdmin() || (request.auth != null && resource.data.ownerUid == request.auth.uid);
     }
     match /drivers/{id} {

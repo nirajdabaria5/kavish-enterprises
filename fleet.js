@@ -1,4 +1,4 @@
-import { auth, db, $, esc, say, isAdminUser, onAuthStateChanged, signOut, getProfile, collection, addDoc, getDocs, updateDoc, deleteDoc, doc, query, where, serverTimestamp } from "./auth.js";
+import { auth, db, $, esc, say, isAdminUser, onAuthStateChanged, signOut, getProfile, collection, addDoc, getDocs, updateDoc, deleteDoc, doc, query, where, serverTimestamp, writeBatch, deleteField } from "./auth.js";
 import { vState, fmtDate, TANKER_DOCS, DRIVER_DOCS } from "./validity.js";
 
 const root = $("#fleet-root");
@@ -54,11 +54,11 @@ function driverForm(d = {}) {
 
 function tankerCard(t) {
   const d = driverOf(t);
-  return `<article class="admin-record-card fleet-card"><div class="user-top"><div><h3 style="margin:0">${esc(t.vehicle_number)}</h3><div style="color:var(--muted);font-size:14px">${esc(t.capacity)} ${esc(t.capacity_unit)} · ${esc(t.tanker_type)} · ${esc(t.permit_type || "")} permit</div></div></div>
+  return `<article class="admin-record-card fleet-card${t.busy || t.appliedOfferId ? " is-busy" : ""}"><div class="user-top"><div><h3 style="margin:0">${esc(t.vehicle_number)}</h3><div style="color:var(--muted);font-size:14px">${esc(t.capacity)} ${esc(t.capacity_unit)} · ${esc(t.tanker_type)} · ${esc(t.permit_type || "")} permit</div></div>${t.busy ? `<span class="state-chip pending">On Load${t.busyLoadNo ? " · " + esc(t.busyLoadNo) : ""}</span>` : '<span class="state-chip approved">Available</span>'}</div>${t.busy ? '<div class="hint" style="font-size:12.5px;margin-top:6px">Ye tanker load par hai. Receiving milne ke baad Kavish ise free karega, tab naye load par offer bhej paoge.</div>' : ""}
   ${(t.materials || []).length ? `<div class="hint" style="font-size:12.5px;margin-top:6px">Suitable for: ${esc(t.materials.join(", "))}</div>` : ""}
   <div class="admin-record-meta"><span>🧑‍✈️ ${d ? `${esc(d.name)} · <b>${esc(d.mobile)}</b>` : '<b style="color:#9b1c1c">Driver assigned nahi hai</b>'}</span></div>
   <div class="v-row">${TANKER_DOCS.map(([k, l]) => chip(l.split(" /")[0].replace(" Certificate", ""), t[k])).join("")}</div>
-  <div class="user-actions"><button class="btn small blue" type="button" data-edit="tanker" data-id="${esc(t.id)}">Edit</button><button class="btn small outline" type="button" data-del="tanker" data-id="${esc(t.id)}">Delete</button></div></article>`;
+  ${!t.busy && t.appliedOfferId ? `<div class="notice" style="margin-top:10px">Applied${t.appliedLoadNo ? " · " + esc(t.appliedLoadNo) : ""}: Kavish ke decision ka wait hai. Is dauran ye tanker dusre load par offer nahi ho sakta.<br><button class="btn small outline" type="button" data-withdraw="${esc(t.id)}" style="margin-top:8px">Withdraw offer</button></div>` : ""}<div class="user-actions"><button class="btn small blue" type="button" data-edit="tanker" data-id="${esc(t.id)}">Edit</button><button class="btn small outline" type="button" data-del="tanker" data-id="${esc(t.id)}">Delete</button></div></article>`;
 }
 function driverCard(d) {
   const used = tankers.filter(t => t.driver_id === d.id).map(t => t.vehicle_number);
@@ -87,8 +87,22 @@ root.addEventListener("click", async e => {
   if (t.dataset.add) { editing = { kind: t.dataset.add, rec: null }; render(); return; }
   if (t.hasAttribute("data-cancel")) { editing = null; render(); return; }
   if (t.dataset.edit) { const arr = t.dataset.edit === "tanker" ? tankers : drivers; editing = { kind: t.dataset.edit, rec: arr.find(x => x.id === t.dataset.id) }; render(); return; }
+  if (t.dataset.withdraw) {
+    const tk = tankers.find(x => x.id === t.dataset.withdraw);
+    if (!tk || !confirm("Is tanker ka offer withdraw karna hai? Tanker free ho jayega aur aap dusre load par apply kar paoge.")) return;
+    t.disabled = true;
+    try {
+      const bt = writeBatch(db);
+      bt.update(doc(db, "loadEnquiries", tk.appliedOfferId), { status: "Withdrawn", withdrawnAt: serverTimestamp() });
+      bt.update(doc(db, "tankers", tk.id), { appliedOfferId: deleteField(), appliedLoadId: deleteField(), appliedLoadNo: deleteField(), appliedAt: deleteField() });
+      await bt.commit(); await loadAll(); render();
+    } catch (ex) { t.disabled = false; alert(ex?.code === "permission-denied" ? "Ye offer ab withdraw nahi ho sakta, Kavish team ne is par action le liya hai. Page refresh karo." : "Withdraw nahi ho paya. Dobara try karo."); }
+    return;
+  }
   if (t.dataset.del) {
     const kind = t.dataset.del, id = t.dataset.id;
+    if (kind === "tanker" && tankers.find(x => x.id === id)?.busy) { alert("Ye tanker abhi load par hai, delete nahi ho sakta."); return; }
+    if (kind === "tanker" && tankers.find(x => x.id === id)?.appliedOfferId) { alert("Is tanker ka offer pending hai. Pehle offer withdraw karo, phir delete karo."); return; }
     const linked = kind === "driver" ? tankers.filter(x => x.driver_id === id) : [];
     if (!confirm(kind === "tanker" ? "Is tanker ko delete karna hai?" : (linked.length ? `Ye driver ${linked.map(x => x.vehicle_number).join(", ")} se linked hai. Phir bhi delete karna hai?` : "Is driver ko delete karna hai?"))) return;
     t.disabled = true;
